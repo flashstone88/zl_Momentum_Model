@@ -2,9 +2,8 @@ import json
 import os
 from pathlib import Path
 
-from stock_data_fetcher import StockDataFetcher
-from etf_data_fetcher import EtfDataFetcher
-
+from mom_strategy import MomentumStrategy
+from mom_backtester import MomentumBacktester
 
 
 class ApplicationContext:
@@ -13,16 +12,17 @@ class ApplicationContext:
 
         self.config = config
 
-        self.momentum_backtester = None
-
+        self.mom_stragegy = None
+        self.mom_backtester = None
 
 
 
     def appli_bootstrap(self):
 
+        self.mom_stragegy = MomentumStrategy(self)
+        self.mom_backtester = MomentumBacktester(self)
 
-        self.momentum_backtester = MomentumBacktester(self)
-        self.momentum_backtester.run()
+        self.mom_backtester.mom_backtest_run()
 
 
 

@@ -1,5 +1,9 @@
 import json
 import os
+import pandas as pd
+
+from datetime import datetime, date,timedelta, time as dt_time
+
 from pathlib import Path
 
 class Config:
@@ -10,6 +14,7 @@ class Config:
         self.stock_data_path = Path(r"D:\strategygo\marketdata\stocksdata")
         self.etf_data_path = Path(r"D:\strategygo\marketdata\etfdata")
 
+        self.config_path = Path(r"D:\strategygo\shared_infra\future_shared_infra\tq\config.json")
 
         self.initial_capital = 10000000
 
@@ -25,10 +30,14 @@ class Config:
         self.slippage_volume_limit = 0.25
         self.slippage_impact = 0.1
 
-        self.start_date = '2003-01-01'
-        self.end_date = '2017-12-31'
+        # self.start_dt = date(2026, 9,1)
+        # self.end_dt   = date(2026, 9,14)
 
-        self.index_members_path = self.data_path / 'sp500.csv'
+        self.start_dt = pd.Timestamp(2026, 9, 1)
+        self.end_dt = pd.Timestamp(2026, 9, 14)
+
+
+        self.index_sp500_path = self.stock_data_path / 'sp500.csv'
         self.bundle = 'quandl'
 
         self.ts_token = None

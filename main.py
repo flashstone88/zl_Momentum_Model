@@ -16,12 +16,15 @@ def main():
 
     config = Config()
 
+    app = ApplicationContext(config)
+    app.appli_bootstrap()
+
+    '''
 
     try:
 
         app = ApplicationContext(config)
         app.appli_bootstrap()
-
 
 
     except Exception as e:
@@ -31,6 +34,8 @@ def main():
 
     finally:
         print(f"Momentum Process Stopped")
+        
+    '''
 
 
 

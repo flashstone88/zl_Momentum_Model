@@ -1,5 +1,9 @@
 import zipline
 import pandas as pd
+import numpy as np
+
+import matplotlib.pyplot as plt
+import pyfolio as pf
 
 from zipline.api import (
     order_target_percent,
@@ -17,59 +21,81 @@ from zipline.finance.slippage import VolumeShareSlippage, FixedSlippage
 
 class MomentumBacktester:
 
-    def __init__(self, app):
+    def __init__(self, appcxt):
 
-        self.app = app
-        self.config = app.config
+        if appcxt is None:
+            raise RuntimeError("appcxt missing")
 
-        self.strategy = MomentumStrategy(self.config)
-        
-        self.index_members = None
+        self._appcxt = appcxt
+
         self.perf = None
 
-    def run(self):
+        self.index_members = None
+
+
+    @property
+    def appcxt(self):
+        return self._appcxt
+
+
+    def mom_backtest_run(self):
+
 
         self.perf = zipline.run_algorithm(
-            start=pd.Timestamp(self.config.start_date),
-            end=pd.Timestamp(self.config.end_date),
-            initialize=self.initialize,
-            analyze=self.analyze,
-            capital_base=self.config.initial_capital,
-            data_frequency='daily',
-            bundle=self.config.bundle
+            start =self.appcxt.config.start_dt,
+            end = self.appcxt.config.end_dt,
+            initialize = self.initialize,
+            analyze= self.analyze,
+            capital_base = self.appcxt.config.initial_capital,
+            data_frequency = 'daily',
+            bundle = self.appcxt.config.bundle
         )
+
+        # Save portfolio value.
+        data = self.perf['portfolio_value'].copy()
+        data.index = data.index.date
+        data.to_csv('systematic_momentum.csv')
+
+        # PyFolio analysis.
+        returns, positions, transactions = pf.utils.extract_rets_pos_txn_from_zipline(self.perf)
+        pf.create_returns_tear_sheet(returns, benchmark_rets=None)
+
+        plt.show()
 
         return self.perf
 
+
     def initialize(self, context):
 
-        config = self.config
-
-        if config.enable_commission:
-            comm_model = PerDollar(cost=config.commission_pct)
+        # Set commission and slippage.
+        if self.appcxt.config.enable_commission:
+            comm_model = PerDollar(cost=self.appcxt.config.commission_pct)
         else:
             comm_model = PerDollar(cost=0.0)
-
         set_commission(comm_model)
 
-        if config.enable_slippage:
+        if self.appcxt.config.enable_slippage:
             slippage_model = VolumeShareSlippage(
-                volume_limit=config.slippage_volume_limit,
-                price_impact=config.slippage_impact
+                volume_limit=self.appcxt.config.slippage_volume_limit,
+                price_impact=self.appcxt.config.slippage_impact
             )
         else:
             slippage_model = FixedSlippage(spread=0.0)
 
         set_slippage(slippage_model)
 
-        context.last_month = config.initial_capital
+        # Used only for progress output.
 
+        self.last_month = self.appcxt.config.initial_capital
+
+        # Fetch and store index membership.
         self.index_members = pd.read_csv(
-            config.index_members_path,
+            r'C:\Users\djvlo\quants\sp500.csv',
             index_col=0,
             parse_dates=[0]
         )
 
+        # Schedule rebalance monthly.
         schedule_function(
             func=self.rebalance,
             date_rule=date_rules.month_start(),
@@ -77,28 +103,29 @@ class MomentumBacktester:
         )
 
 
+
                
-    def rebalance(context, data):
+    def rebalance(self,context, data):
 
         # Write some progress output during the backtest.
-        output_progress(context)
+        self.output_progress(context)
 
         # Get today's date.
         # today = zipline.api.get_datetime()
         today = zipline.api.get_datetime().tz_localize(None)
 
         # Get the latest index membership before today.
-        all_prior = context.index_members.loc[context.index_members.index < today]
+        all_prior = self.index_members.loc[self.index_members.index < today]
 
         latest_day = all_prior.iloc[-1, 0]
         list_of_tickers = latest_day.split(',')
         todays_universe = [symbol(ticker) for ticker in list_of_tickers]
 
         # Get historical data.
-        hist = data.history(todays_universe, "close", momentum_window, "1d")
+        hist = data.history(todays_universe, "close", self.appcxt.config.momentum_window, "1d")
 
         # Make momentum ranking table.
-        ranking_table = hist.apply(self.strategy.momentum_score).sort_values(ascending=False)
+        ranking_table = hist.apply(self.appcxt.mom_strategy.momentum_score).sort_values(ascending=False)
         #ranking_table = hist.apply(momentum_score).sort_values(ascending=False)
 
         """
@@ -113,7 +140,8 @@ class MomentumBacktester:
             if security not in todays_universe:
                 order_target_percent(security, 0.0)
                 kept_positions.remove(security)
-            elif ranking_table[security] < minimum_momentum:
+
+            elif ranking_table[security] < self.appcxt.config.minimum_momentum:
                 order_target_percent(security, 0.0)
                 kept_positions.remove(security)
 
@@ -123,21 +151,18 @@ class MomentumBacktester:
         Fill from top of ranking list until reaching
         the desired total number of portfolio holdings.
         """
-        replacement_stocks = portfolio_size - len(kept_positions)
+        replacement_stocks = self.appcxt.config.portfolio_size - len(kept_positions)
 
         buy_list = ranking_table.loc[~ranking_table.index.isin(kept_positions)][:replacement_stocks]
 
-        new_portfolio = pd.concat(
-            (   buy_list,
-                ranking_table.loc[ranking_table.index.isin(kept_positions)])
-        )
+        new_portfolio = pd.concat((buy_list,ranking_table.loc[ranking_table.index.isin(kept_positions)]))
 
         """
         Calculate inverse volatility for stocks
         and make target position weights.
         """
         
-        vola_table = hist[new_portfolio.index].apply(self.strategy.volatility)
+        vola_table = hist[new_portfolio.index].apply(self.appcxt.mom_strategy.volatility)
         #vola_table = hist[new_portfolio.index].apply(volatility)
         
         
@@ -151,11 +176,20 @@ class MomentumBacktester:
             if security in kept_positions:
                 order_target_percent(security, weight)
             else:
-                if ranking_table[security] > minimum_momentum:
+                if ranking_table[security] > self.appcxt.config.minimum_momentum:
                     order_target_percent(security, weight)
 
+    def output_progress(self,context):
+        """
+        Output some performance numbers during backtest run.
+        """
+        today = zipline.api.get_datetime().date()
+        perf_pct = (context.portfolio.portfolio_value / self.last_month) - 1
+        print("{} - Last Month Result: {:.2%}".format(today, perf_pct))
 
-    def analyze(context, perf):
+        self.last_month = context.portfolio.portfolio_value
+
+    def analyze(self,context, perf):
 
         perf['max'] = perf.portfolio_value.cummax()
         perf['dd'] = (perf.portfolio_value / perf['max']) - 1
