@@ -1,0 +1,26 @@
+# pycharm
+.idea/
+
+# python
+__pycache__/
+*.pyc
+
+# logs
+logs/
+*.log
+
+# cache
+cache/
+
+# data
+marketdata/
+futuresdata/
+
+# virtual env
+venv/
+.venv/
+
+# temp
+*.bak
+*.tmp
+*.csv
