@@ -13,6 +13,9 @@ class Config:
         self.strategy_name = "zlstockdatamanager"
         self.stock_data_path = Path(r"D:\strategygo\marketdata\stocksdata")
         self.etf_data_path = Path(r"D:\strategygo\marketdata\etfdata")
+        
+        # 历史每天股票存放目录
+        self.bak_basic_path = self.stock_data_path / "bak_basic"
 
         self.config_path = Path(r"D:\strategygo\shared_infra\future_shared_infra\tq\config.json")
 

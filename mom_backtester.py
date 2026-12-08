@@ -86,14 +86,16 @@ class MomentumBacktester:
 
         # Used only for progress output.
 
-        self.last_month = self.appcxt.config.initial_capital
+        self.last_month_ptf_value = self.appcxt.config.initial_capital
 
-        # Fetch and store index membership.
-        self.index_members = pd.read_csv(
-            r'C:\Users\djvlo\quants\sp500.csv',
-            index_col=0,
-            parse_dates=[0]
-        )
+        
+        # Fetch and store daily stock membership.
+        self.daily_stock_members = {
+            pd.Timestamp(path.stem): pd.read_parquet(path, columns=["ts_code"])["ts_code"].tolist()
+            for path in sorted(self.bak_basic_path.glob("*.parquet"))
+        }
+
+
 
         # Schedule rebalance monthly.
         schedule_function(
@@ -106,6 +108,8 @@ class MomentumBacktester:
 
                
     def rebalance(self,context, data):
+    
+        # 实现的是一个典型的动量选股 + 反向波动率配置权重 + 定期调仓策略。
 
         # Write some progress output during the backtest.
         self.output_progress(context)
@@ -114,24 +118,31 @@ class MomentumBacktester:
         # today = zipline.api.get_datetime()
         today = zipline.api.get_datetime().tz_localize(None)
 
-        # Get the latest index membership before today.
-        all_prior = self.index_members.loc[self.index_members.index < today]
+        
+        # Get the latest daily stock members before today.
+        prior_dates = [
+            trade_date
+            for trade_date in self.daily_stock_members
+            if trade_date < today
+        ]
 
-        latest_day = all_prior.iloc[-1, 0]
-        list_of_tickers = latest_day.split(',')
+        latest_date = max(prior_dates)
+        list_of_tickers = self.daily_stock_members[latest_date]
+
         todays_universe = [symbol(ticker) for ticker in list_of_tickers]
+        
 
         # Get historical data.
         hist = data.history(todays_universe, "close", self.appcxt.config.momentum_window, "1d")
 
         # Make momentum ranking table.
         ranking_table = hist.apply(self.appcxt.mom_strategy.momentum_score).sort_values(ascending=False)
-        #ranking_table = hist.apply(momentum_score).sort_values(ascending=False)
+
 
         """
         Sell Logic
 
-        Sell if stock is no longer part of index.
+        Sell if stock is no longer part of candidate universe.
         Sell if stock has too low momentum value.
         """
         kept_positions = list(context.portfolio.positions.keys())
@@ -163,7 +174,6 @@ class MomentumBacktester:
         """
         
         vola_table = hist[new_portfolio.index].apply(self.appcxt.mom_strategy.volatility)
-        #vola_table = hist[new_portfolio.index].apply(volatility)
         
         
         inv_vola_table = 1 / vola_table
@@ -184,10 +194,10 @@ class MomentumBacktester:
         Output some performance numbers during backtest run.
         """
         today = zipline.api.get_datetime().date()
-        perf_pct = (context.portfolio.portfolio_value / self.last_month) - 1
-        print("{} - Last Month Result: {:.2%}".format(today, perf_pct))
+        perf_pct = (context.portfolio.portfolio_value / self.last_month_ptf_value) - 1
+        print("{} - Last Month Portfolio Value Result: {:.2%}".format(today, perf_pct))
 
-        self.last_month = context.portfolio.portfolio_value
+        self.last_month_ptf_value = context.portfolio.portfolio_value
 
     def analyze(self,context, perf):
 
