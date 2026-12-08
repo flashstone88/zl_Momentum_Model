@@ -11,9 +11,17 @@ class Config:
     def __init__(self):
 
         self.strategy_name = "zlstockdatamanager"
+
+
+
         self.stock_data_path = Path(r"D:\strategygo\marketdata\stocksdata")
         self.etf_data_path = Path(r"D:\strategygo\marketdata\etfdata")
-        
+
+        self.stock_meta_path = self.stock_data_path / "meta"
+
+        # 股票基础信息存放
+        self.stock_basic_csv = self.stock_meta_path / "stock_basic.csv"
+
         # 历史每天股票存放目录
         self.bak_basic_path = self.stock_data_path / "bak_basic"
 
@@ -39,9 +47,7 @@ class Config:
         self.start_dt = pd.Timestamp(2026, 9, 1)
         self.end_dt = pd.Timestamp(2026, 9, 14)
 
-
-        self.index_sp500_path = self.stock_data_path / 'sp500.csv'
-        self.bundle = 'quandl'
+        self.bundle = 'stockdl'
 
         self.ts_token = None
 

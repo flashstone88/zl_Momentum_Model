@@ -64,7 +64,6 @@ class MomentumBacktester:
 
         return self.perf
 
-
     def initialize(self, context):
 
         # Set commission and slippage.
@@ -85,16 +84,39 @@ class MomentumBacktester:
         set_slippage(slippage_model)
 
         # Used only for progress output.
-
         self.last_month_ptf_value = self.appcxt.config.initial_capital
 
-        
         # Fetch and store daily stock membership.
-        self.daily_stock_members = {
-            pd.Timestamp(path.stem): pd.read_parquet(path, columns=["ts_code"])["ts_code"].tolist()
-            for path in sorted(self.bak_basic_path.glob("*.parquet"))
+        stock_basic_df = pd.read_csv(
+            self.appcxt.config.stock_basic_csv,
+            usecols=["ts_code", "list_date"],
+            dtype={"ts_code": str, "list_date": str}
+        )
+
+        stock_list_date = {
+            row.ts_code: row.list_date
+            for row in stock_basic_df.itertuples()
         }
 
+
+        self.daily_stock_members = {}
+
+        for parquet_file in sorted(self.appcxt.config.bak_basic_path.glob("*.parquet")):
+
+            trade_date = parquet_file.stem
+            stock_mem_df = pd.read_parquet(parquet_file, columns=["ts_code"])
+
+            members = []
+
+            for ts_code in stock_mem_df["ts_code"].tolist():
+
+                if ts_code not in stock_list_date:
+                    members.append(ts_code)
+
+                elif stock_list_date[ts_code] <= trade_date:
+                    members.append(ts_code)
+
+            self.daily_stock_members[trade_date] = members
 
 
         # Schedule rebalance monthly.
@@ -103,7 +125,6 @@ class MomentumBacktester:
             date_rule=date_rules.month_start(),
             time_rule=time_rules.market_open()
         )
-
 
 
                
