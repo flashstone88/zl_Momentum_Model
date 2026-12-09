@@ -30,7 +30,7 @@ class MomentumBacktester:
 
         self.perf = None
 
-        self.index_members = None
+        self.daily_stock_members = {}
 
 
     @property
@@ -63,6 +63,7 @@ class MomentumBacktester:
         plt.show()
 
         return self.perf
+
 
     def initialize(self, context):
 
@@ -99,7 +100,6 @@ class MomentumBacktester:
         }
 
 
-        self.daily_stock_members = {}
 
         for parquet_file in sorted(self.appcxt.config.bak_basic_path.glob("*.parquet")):
 
