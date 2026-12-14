@@ -42,8 +42,8 @@ class Config:
         # self.start_dt = date(2026, 9,1)
         # self.end_dt   = date(2026, 9,14)
 
-        self.start_dt = pd.Timestamp(2026, 9, 1)
-        self.end_dt = pd.Timestamp(2026, 9, 14)
+        self.start_dt = pd.Timestamp(2026, 8, 1)
+        self.end_dt = pd.Timestamp(2026, 11, 30)
 
         self.bundle = 'stockdl'
 

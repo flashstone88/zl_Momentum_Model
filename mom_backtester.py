@@ -57,6 +57,12 @@ class MomentumBacktester:
         data.to_csv('systematic_momentum.csv')
 
         # PyFolio analysis.
+
+        print("Performance columns:", self.perf.columns.tolist())
+        print("Positions type:", type(self.perf["positions"].iloc[-1]))
+        print("Positions sample:")
+        print(self.perf["positions"].iloc[-1])
+
         returns, positions, transactions = pf.utils.extract_rets_pos_txn_from_zipline(self.perf)
         pf.create_returns_tear_sheet(returns, benchmark_rets=None)
 
@@ -137,8 +143,8 @@ class MomentumBacktester:
 
         # Get today's date.
         # today = zipline.api.get_datetime()
-        today = zipline.api.get_datetime().tz_localize(None)
 
+        today = zipline.api.get_datetime().strftime("%Y%m%d")
         
         # Get the latest daily stock members before today.
         prior_dates = [
@@ -156,8 +162,37 @@ class MomentumBacktester:
         # Get historical data.
         hist = data.history(todays_universe, "close", self.appcxt.config.momentum_window, "1d")
 
+        print("\n========== History Data Diagnostics ==========")
+
+        print(f"History shape: {hist.shape}")
+        print(f"Total NaN values: {hist.isna().sum().sum()}")
+        print(f"Stocks with NaN: {hist.isna().any().sum()}")
+        print(f"Stocks without NaN: {hist.notna().all().sum()}")
+        print(f"Non-positive prices: (hist <= 0).sum(): {(hist <= 0).sum().sum()}")
+        print(f"Infinite values: {np.isinf(hist).sum().sum()}")
+
+        print("\nNaN count distribution:")
+        print(hist.isna().sum(axis=0).value_counts().sort_index())
+
+        sample_security = hist.isna().sum().idxmin()
+
+        print(f"\nSample security: {sample_security}")
+        print("First 10 prices:")
+        print(hist[sample_security].head(10))
+        print("Last 10 prices:")
+        print(hist[sample_security].tail(10))
+
         # Make momentum ranking table.
         ranking_table = hist.apply(self.appcxt.mom_strategy.momentum_score).sort_values(ascending=False)
+
+        print("\n========== Momentum Diagnostics ==========")
+        print(f"Universe size: {len(todays_universe)}")
+        print(f"History shape: {hist.shape}")
+        print(f"Valid momentum scores: {ranking_table.notna().sum()}")
+        print(f"Momentum scores above threshold: {(ranking_table > self.appcxt.config.minimum_momentum).sum()}")
+        print(f"Maximum momentum score: {ranking_table.max()}")
+        print("Top 10 momentum scores:")
+        print(ranking_table.head(10))
 
 
         """
@@ -195,7 +230,11 @@ class MomentumBacktester:
         """
         
         vola_table = hist[new_portfolio.index].apply(self.appcxt.mom_strategy.volatility)
-        
+
+        print("\n========== Volatility Diagnostics ==========")
+        print(vola_table.describe())
+        print(f"Valid volatility: {vola_table.notna().sum()}")
+        print(f"Invalid volatility: {vola_table.isna().sum()}")
         
         inv_vola_table = 1 / vola_table
         sum_inv_vola = np.sum(inv_vola_table)

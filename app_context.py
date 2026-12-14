@@ -13,7 +13,7 @@ class AppContext:
 
         self.config = Config()
 
-        self.mom_stragegy = None
+        self.mom_strategy = None
         self.mom_backtester = None
 
         self._bootstrap()
@@ -22,7 +22,7 @@ class AppContext:
 
     def _bootstrap(self):
 
-        self.mom_stragegy = MomentumStrategy(self)
+        self.mom_strategy = MomentumStrategy(self)
         self.mom_backtester = MomentumBacktester(self)
 
 

@@ -31,4 +31,4 @@ class MomentumStrategy:
         return score
 
     def volatility(self, ts):
-        return ts.pct_change().rolling(self.appcxt.config.vola_window).std().iloc[-1]
+        return ts.pct_change(fill_method=None).rolling(self.appcxt.config.vola_window).std().iloc[-1]
