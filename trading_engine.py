@@ -17,25 +17,81 @@ class TradingEngine:
 
         self._appcxt = appcxt
 
-        self.context = None
-        self.data = None
-
-        self._ranking_table = None
-        self._hist = None
-
 
     @property
     def appcxt(self):
         return self._appcxt
 
+    @property
+    def context(self):
+        return self.appcxt.strategy_backtester.context
+
+    @property
+    def data(self):
+        return self.appcxt.strategy_backtester.data
+
+    @property
+    def ranking_table(self):
+        return self.appcxt.mom_strategy.ranking_table
+
+    @property
+    def hist(self):
+        return self.appcxt.mom_strategy.hist
 
 
-    def generate_trading_targets(self,context,data):
+    def execute_orders(self):
 
-        self.context =context
-        self.data = data
-        self._rank_table = self.appcxt.mom_strategy.rank_table
+        kept_positions_list = list(self.context.portfolio.positions.keys())
+        print(f"\nkept_positions:\n{kept_positions_list}")
 
+        for sid in self.context.portfolio.positions:
+
+            if sid not in self.ranking_table.index:
+                order_target_percent(sid, 0.0)
+                kept_positions_list.remove(sid)
+
+
+        replacement_stocks_num = self.appcxt.config.portfolio_size - len(kept_positions_list)
+        print(f"\nreplacement_stocks:\n{replacement_stocks_num}")
+
+        buy_series = self.ranking_table.copy().drop(kept_positions_list)
+        buy_series = buy_series.head(replacement_stocks_num)
+
+        print(f"\nbuy_list:\n{buy_series}")
+
+        kept_series = self.ranking_table[
+            self.ranking_table.index.isin(kept_positions_list)
+        ]
+
+        new_portfolio_series = pd.concat([buy_series, kept_series])
+
+        print(f"\nnew_portfolio_series:\n{new_portfolio_series}")
+
+
+        vola_table = self.hist[new_portfolio_series.index].apply(self.appcxt.mom_strategy.volatility)
+
+        print(f"\nvola_table:\n{vola_table}")
+
+        inv_vola_table = 1 / vola_table
+        sum_inv_vola = np.sum(inv_vola_table)
+        vola_target_weights = inv_vola_table / sum_inv_vola
+
+        print(f"\ninv_vola_table:\n{inv_vola_table}")
+        print(f"sum_inv_vola:\n{sum_inv_vola}")
+        print(f"vola_target_weights:\n{vola_target_weights}")
+
+        for sid, rank in new_portfolio_series.items():
+            weight = vola_target_weights[sid]
+            order_target_percent(sid, weight)
+
+
+
+
+    def generate_trading_targets(self):
+
+        pass
+
+        '''
         self._update_order_info()
         self._update_trade_info()
 
@@ -88,67 +144,4 @@ class TradingEngine:
 
             self._order_execute(sid, target_amount, target_type, delta)
 
-
-    def execute_orders(self):
-
-
-        """
-        Sell Logic
-
-        Sell if stock is no longer part of candidate universe.
-        Sell if stock has too low momentum value.
-        """
-        self._hist = self.appcxt.mom_strategy.hist
-
-        kept_positions = list(self.context.portfolio.positions.keys())
-        print(f"\nkept_positions:\n{kept_positions}")
-
-        for security in self.context.portfolio.positions:
-            if security not in self._rank_table:
-                order_target_percent(security, 0.0)
-                kept_positions.remove(security)
-
-            elif self._ranking_table[security] < self.appcxt.config.minimum_momentum:
-                order_target_percent(security, 0.0)
-                kept_positions.remove(security)
-
-        """
-        Stock Selection Logic
-
-        Fill from top of ranking list until reaching
-        the desired total number of portfolio holdings.
-        """
-        replacement_stocks = self.appcxt.config.portfolio_size - len(kept_positions)
-        print(f"\nreplacement_stocks:\n{replacement_stocks}")
-
-        buy_list = self._ranking_table.loc[~self._ranking_table.index.isin(kept_positions)][:replacement_stocks]
-        print(f"\nbuy_list:\n{buy_list}")
-
-        new_portfolio = pd.concat((buy_list, self._ranking_table.loc[self._ranking_table.index.isin(kept_positions)]))
-        print(f"\nnew_portfolio:\n{new_portfolio}")
-
-        """
-        Calculate inverse volatility for stocks
-        and make target position weights.
-        """
-
-        vola_table = self._hist[new_portfolio.index].apply(self.appcxt.mom_strategy.volatility)
-
-        print(f"\nvola_table:\n{vola_table}")
-
-        inv_vola_table = 1 / vola_table
-        sum_inv_vola = np.sum(inv_vola_table)
-        vola_target_weights = inv_vola_table / sum_inv_vola
-
-        print(f"\ninv_vola_table:\n{inv_vola_table}")
-        print(f"sum_inv_vola:\n{sum_inv_vola}")
-        print(f"vola_target_weights:\n{vola_target_weights}")
-
-        for security, rank in new_portfolio.items():
-            weight = vola_target_weights[security]
-
-            if security in kept_positions:
-                order_target_percent(security, weight)
-            else:
-                if self._ranking_table[security] > self.appcxt.config.minimum_momentum:
-                    order_target_percent(security, weight)
+        '''

@@ -19,9 +19,6 @@ class MomentumStrategy:
 
         self._appcxt = appcxt
 
-        self.context = None
-        self.data = None
-
         self._ranking_table = None
         self._hist = None
 
@@ -33,6 +30,14 @@ class MomentumStrategy:
     @property
     def appcxt(self):
         return self._appcxt
+
+    @property
+    def context(self):
+        return self.appcxt.strategy_backtester.context
+
+    @property
+    def data(self):
+        return self.appcxt.strategy_backtester.data
 
     @property
     def daily_stock_members(self):
@@ -47,27 +52,8 @@ class MomentumStrategy:
         return self._hist
 
 
-    def momentum_score(self, ts):
 
-        x = np.arange(len(ts))
-        log_ts = np.log(ts)
-
-        slope, intercept, r_value, p_value, std_err = stats.linregress(x, log_ts)
-
-        annualized_slope = (np.exp(slope) ** 252 - 1) * 100
-        score = annualized_slope * (r_value ** 2)
-
-        return score
-
-    def volatility(self, ts):
-        return ts.pct_change(fill_method=None).rolling(self.appcxt.config.vola_window).std().iloc[-1]
-
-
-
-    def build_candidate(self,context,data):
-
-        self.context =context
-        self.data = data
+    def build_candidate(self):
 
         today = zipline.api.get_datetime().strftime("%Y%m%d")
         daily_stock_members = self._daily_stock_members
@@ -82,15 +68,15 @@ class MomentumStrategy:
         latest_date = max(prior_dates)
         list_of_tickers = daily_stock_members[latest_date]
 
-        candidate_list = [symbol(ticker) for ticker in list_of_tickers]
+        stock_list = [symbol(ticker) for ticker in list_of_tickers]
 
 
-        print(f"\ncandidate_list built @ {zipline.api.get_datetime()}:")
-        print(f"Total: {len(candidate_list)}")
-        print(f"Random 5: {random.sample(candidate_list, 5)}")
+        print(f"\nstock_list built @ {zipline.api.get_datetime()}:")
+        print(f"Total: {len(stock_list)}")
+        print(f"Random 5: {random.sample(stock_list, 5)}")
 
         # Get historical data.
-        hist = self.data.history(candidate_list, "close", self.appcxt.config.momentum_window, "1d")
+        hist = self.data.history(stock_list, "close", self.appcxt.config.momentum_window, "1d")
 
         print(f"\nhist shape: {hist.shape}")
         print(f"\nhist preview:\n{hist.iloc[:5, :10]}")
@@ -99,7 +85,11 @@ class MomentumStrategy:
         # print(hist.to_string(index=False))
 
         # Make momentum ranking table.
-        ranking_table = hist.apply(self.appcxt.mom_strategy.momentum_score).sort_values(ascending=False)
+        ranking_table = hist.apply(self.momentum_score).sort_values(ascending=False)
+
+        ranking_table = ranking_table[
+            ranking_table >= self.appcxt.config.minimum_momentum
+            ].head(self.appcxt.config.candidate_size)
 
         print(f"\nranking_table total: {len(ranking_table)}")
         print(f"\nranking_table top 10:\n{ranking_table.head(10)}")
@@ -111,6 +101,8 @@ class MomentumStrategy:
         self._hist = hist
 
         return self._ranking_table,self._hist
+
+
 
 
 
@@ -154,3 +146,20 @@ class MomentumStrategy:
             daily_stock_members[trade_date] = members
 
         return daily_stock_members
+
+
+
+    def momentum_score(self, ts):
+
+        x = np.arange(len(ts))
+        log_ts = np.log(ts)
+
+        slope, intercept, r_value, p_value, std_err = stats.linregress(x, log_ts)
+
+        annualized_slope = (np.exp(slope) ** 252 - 1) * 100
+        score = annualized_slope * (r_value ** 2)
+
+        return score
+
+    def volatility(self, ts):
+        return ts.pct_change(fill_method=None).rolling(self.appcxt.config.vola_window).std().iloc[-1]

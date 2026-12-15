@@ -29,6 +29,7 @@ class Config:
 
         self.momentum_window = 125
         self.minimum_momentum = 40
+        self.candidate_size = 50
         self.portfolio_size = 6
         self.vola_window = 20
 
