@@ -4,7 +4,9 @@ from pathlib import Path
 
 from config import Config
 from mom_strategy import MomentumStrategy
-from mom_backtester import MomentumBacktester
+from strategy_backtester import StrategyBacktester
+from trading_engine import TradingEngine
+
 
 
 class AppContext:
@@ -14,7 +16,8 @@ class AppContext:
         self.config = Config()
 
         self.mom_strategy = None
-        self.mom_backtester = None
+        self.strategy_backtester = None
+        self.trading_engine = None
 
         self._bootstrap()
 
@@ -23,12 +26,13 @@ class AppContext:
     def _bootstrap(self):
 
         self.mom_strategy = MomentumStrategy(self)
-        self.mom_backtester = MomentumBacktester(self)
+        self.strategy_backtester = StrategyBacktester(self)
+        self.trading_engine = TradingEngine(self)
 
 
-    def mom_run(self):
+    def run_backtest(self):
 
-        self.mom_backtester.mom_backtest_run()
+        self.strategy_backtester.backtest_run()
 
 
 

@@ -29,7 +29,7 @@ class Config:
 
         self.momentum_window = 125
         self.minimum_momentum = 40
-        self.portfolio_size = 30
+        self.portfolio_size = 6
         self.vola_window = 20
 
         self.enable_commission = True
