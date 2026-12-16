@@ -27,11 +27,14 @@ class Config:
 
         self.initial_capital = 10000000
 
-        self.momentum_window = 125
+        self.momentum_window = 6
         self.minimum_momentum = 40
         self.candidate_size = 50
-        self.portfolio_size = 6
-        self.vola_window = 20
+        self.portfolio_size = 20
+        self.vola_window = 5
+
+        self.emafast = 3
+        self.emaslow = 6
 
         self.enable_commission = True
         self.commission_pct = 0.001
@@ -40,11 +43,14 @@ class Config:
         self.slippage_volume_limit = 0.25
         self.slippage_impact = 0.1
 
+        self.start_date= date(2026, 9,1)
         # self.start_dt = date(2026, 9,1)
         # self.end_dt   = date(2026, 9,14)
 
-        self.start_dt = pd.Timestamp(2026, 8, 1)
-        self.end_dt = pd.Timestamp(2026, 11, 30)
+        self.start_dt = pd.Timestamp(2025, 1, 1)
+        self.end_dt = pd.Timestamp(2025, 12, 31)
+
+        self.rebalance_interval_days = 5
 
         self.bundle = 'stockdl'
 

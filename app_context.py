@@ -5,6 +5,7 @@ from pathlib import Path
 from config import Config
 from mom_strategy import MomentumStrategy
 from strategy_backtester import StrategyBacktester
+from trade_day_scheduler import TradeDayScheduler
 from trading_engine import TradingEngine
 
 
@@ -27,6 +28,7 @@ class AppContext:
 
         self.mom_strategy = MomentumStrategy(self)
         self.strategy_backtester = StrategyBacktester(self)
+        self.trade_day_scheduler = TradeDayScheduler(self)
         self.trading_engine = TradingEngine(self)
 
 

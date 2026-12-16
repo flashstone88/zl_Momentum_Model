@@ -1,4 +1,3 @@
-import zipline
 import pandas as pd
 import numpy as np
 
@@ -6,6 +5,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import pyfolio as pf
 
+import zipline
 from zipline.utils.calendar_utils import get_calendar
 from zipline.finance.commission import PerDollar
 from zipline.finance.slippage import VolumeShareSlippage, FixedSlippage
@@ -24,8 +24,11 @@ class StrategyBacktester:
 
         self._appcxt = appcxt
 
+        self._calendar = get_calendar("XSHG")
+
         self.context = None
         self.data = None
+
 
         self.perf = None
 
@@ -36,12 +39,17 @@ class StrategyBacktester:
         return self._appcxt
 
 
+    @property
+    def calendar(self):
+        return self._calendar
+
 
 
     def initialize(self, context):
 
         self.context = context
 
+        self._schedule_initialized = False
 
         # Set commission and slippage.
         if self.appcxt.config.enable_commission:
@@ -62,9 +70,9 @@ class StrategyBacktester:
         set_slippage(slippage_model)
 
         # Used only for progress output.
-        self.last_month_ptf_value = self.appcxt.config.initial_capital
 
         # Schedule rebalance monthly.
+        '''
         schedule_function(
             func=self.rebalance,
             date_rule=date_rules.month_start(),
@@ -72,19 +80,35 @@ class StrategyBacktester:
         )
 
 
-        # schedule_function(
-        #     func=self.after_trading_end,
-        #     date_rule = date_rules.every_day()
-        # )
+        schedule_function(
+            func=self.after_trading_end,
+            date_rule = date_rules.every_day()
+        )
+        '''
+
 
 
     def before_trading_start(self,context, data):
+
         self.data = data
+
+        if not self._schedule_initialized:
+
+            self.appcxt.trade_day_scheduler.init_schedule()
+            self._schedule_initialized = True
+
+
+
 
 
     def handle_data(self,context, data):
-        # self.appcxt.trading_engine.execute_orders(context,data)
-        pass
+
+
+        is_balance_day = self.appcxt.trade_day_scheduler.check_rebalance_day()
+
+        if is_balance_day:
+            self.rebalance(context, data)
+
 
     def after_trading_end(self, context, data):
         pass
@@ -160,6 +184,49 @@ class StrategyBacktester:
 
         self.appcxt.trading_engine.execute_orders()
 
+    def analyze(self, context, perf):
+
+        initial_value = perf.portfolio_value.iloc[0]
+        current_value = perf.portfolio_value.iloc[-1]
+
+        total_ret = current_value / initial_value - 1
+
+        perf['max'] = perf.portfolio_value.cummax()
+        perf['dd'] = (perf.portfolio_value / perf['max']) - 1
+        maxdd = perf['dd'].min()
+
+        ann_ret = (
+                np.power(
+                    current_value / initial_value,
+                    252 / len(perf)
+                ) - 1
+        )
+
+        print("\n========== Backtest Performance ==========\n")
+        print(f"Initial Portfolio Value: {initial_value:,.2f}")
+        print(f"Current Portfolio Value: {current_value:,.2f}")
+        print(f"Total Return: {total_ret:.2%}")
+        print(f"Annualized Return: {ann_ret:.2%}")
+        print(f"Max Drawdown: {maxdd:.2%}")
+
+
+
+    def output_progress(self):
+
+        today = zipline.api.get_datetime().date()
+
+        initial_value = self.appcxt.config.initial_capital
+        current_value = self.context.portfolio.portfolio_value
+
+        perf_pct = current_value / initial_value - 1
+
+        print(f"\n{today} - Portfolio Performance")
+        print(f"Initial Portfolio Value: {initial_value:,.2f}")
+        print(f"Current Portfolio Value: {current_value:,.2f}")
+        print(f"Cumulative Return: {perf_pct:.2%}")
+
+
+'''
 
     def analyze(self, context,perf):
 
@@ -174,16 +241,9 @@ class StrategyBacktester:
             ) - 1
         )
 
+
         print("\nAnnualized Return: {:.2%} Max Drawdown: {:.2%}".format(ann_ret, maxdd))
 
 
-    def output_progress(self):
 
-        today = zipline.api.get_datetime().date()
-        perf_pct = (self.context.portfolio.portfolio_value / self.last_month_ptf_value) - 1
-        print("{} - Last Month Portfolio Value Result: {:.2%}".format(today, perf_pct))
-
-        self.last_month_ptf_value = self.context.portfolio.portfolio_value
-
-
-
+'''

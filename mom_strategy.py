@@ -24,7 +24,7 @@ class MomentumStrategy:
 
         self._candidate_list = []
 
-        self._daily_stock_members = self._build_daily_stock_members()
+        self._daily_stock_members = self.build_daily_stock_members()
 
 
     @property
@@ -52,67 +52,99 @@ class MomentumStrategy:
         return self._hist
 
 
-
     def build_candidate(self):
 
-        today = zipline.api.get_datetime().strftime("%Y%m%d")
-        daily_stock_members = self._daily_stock_members
-
-        # Get the latest daily stock members before today.
-        prior_dates = [
-            trade_date
-            for trade_date in self.daily_stock_members
-            if trade_date < today
-        ]
-
-        latest_date = max(prior_dates)
-        list_of_tickers = daily_stock_members[latest_date]
-
-        stock_list = [symbol(ticker) for ticker in list_of_tickers]
-
+        trade_date = self._get_latest_trade_date()
+        stock_list = self._get_stock_list(trade_date)
 
         print(f"\nstock_list built @ {zipline.api.get_datetime()}:")
-        print(f"Total: {len(stock_list)}")
+        print(f"Total stocks: {len(stock_list)} @ {trade_date}")
         print(f"Random 5: {random.sample(stock_list, 5)}")
 
-        # Get historical data.
-        hist = self.data.history(stock_list, "close", self.appcxt.config.momentum_window, "1d")
+        hist = self.data.history(
+            stock_list,
+            "close",
+            self.appcxt.config.momentum_window,
+            "1d"
+        )
 
         print(f"\nhist shape: {hist.shape}")
         print(f"\nhist preview:\n{hist.iloc[:5, :10]}")
         print(f"\nhist tail preview:\n{hist.iloc[-5:, -10:]}")
 
-        # print(hist.to_string(index=False))
+        momentum_top, momentum_hist = self._get_momentum_top(hist)
 
-        # Make momentum ranking table.
+        print(f"\nmomentum_top total: {len(momentum_top)}")
+        print(f"\nmomentum_top:\n{momentum_top.head(6)}\n...\n{momentum_top.tail(6)}")
+
+        final_candidates = self._filter_moving_average(momentum_top, hist)
+
+        print(f"\nfinal_candidates total: {len(final_candidates)}")
+        print(f"\nfinal_candidates:\n{final_candidates}")
+
+        self._ranking_table = final_candidates
+        self._hist = momentum_hist
+
+        return self._ranking_table, self._hist
+
+
+    def _get_latest_trade_date(self):
+
+        previous_trade_date, current_trade_date, next_trade_date = self.appcxt.trade_day_scheduler.get_trade_dates()
+
+        return current_trade_date
+
+    def _get_stock_list(self, trade_date):
+
+        trade_date = trade_date.strftime("%Y%m%d")
+
+        list_of_tickers = self.daily_stock_members[trade_date]
+
+        symboled_stock_list = [symbol(ticker) for ticker in list_of_tickers]
+
+        return symboled_stock_list
+
+
+
+    def _get_momentum_top(self, hist):
+
         ranking_table = hist.apply(self.momentum_score).sort_values(ascending=False)
 
         ranking_table = ranking_table[
             ranking_table >= self.appcxt.config.minimum_momentum
-            ].head(self.appcxt.config.candidate_size)
+            ]
 
-        print(f"\nranking_table total: {len(ranking_table)}")
-        print(f"\nranking_table top 10:\n{ranking_table.head(10)}")
-        print(f"\nranking_table bottom 10:\n{ranking_table.tail(10)}")
+        momentum_top = ranking_table.head(self.appcxt.config.candidate_size)
 
-        # print(ranking_table.to_string(index=False))
+        momentum_hist = hist[momentum_top.index]
 
-        self._ranking_table = ranking_table
-        self._hist = hist
-
-        return self._ranking_table,self._hist
+        return momentum_top, momentum_hist
 
 
 
 
+    def _filter_moving_average(self, momentum_top,hist):
 
-    def _build_daily_stock_members(self):
+        emafast = hist.ewm(span=self.appcxt.config.emafast, adjust=False).mean().iloc[-1]
+        emaslow = hist.ewm(span=self.appcxt.config.emaslow, adjust=False).mean().iloc[-1]
+
+        final_candidates = momentum_top[emafast > emaslow]
+        final_candidates = final_candidates.head(self.appcxt.config.portfolio_size)
+
+        return final_candidates
+
+
+
+
+    def build_daily_stock_members(self):
+
+        excluded_stock_codes = ["300114.SZ"]
 
         # 从股票基础数据表内读取全市场的股票（代码+上市日期）
         stock_basic_df = pd.read_csv(
             self.appcxt.config.stock_basic_csv,
-            usecols=["ts_code", "list_date"],
-            dtype={"ts_code": str, "list_date": str}
+            usecols=["ts_code", "list_date", "delist_date"],
+            dtype={"ts_code": str, "list_date": str, "delist_date": str}
         )
 
         # 建立股票代码-上市日期映射表
@@ -120,6 +152,13 @@ class MomentumStrategy:
             row.ts_code: row.list_date
             for row in stock_basic_df.itertuples()
         }
+
+        # 建立股票代码-退市日期映射表
+        stock_delist_date = {
+            row.ts_code: row.delist_date
+            for row in stock_basic_df.itertuples()
+        }
+
 
         daily_stock_members = {}
 
@@ -138,10 +177,19 @@ class MomentumStrategy:
             # 按照 股票代码ts_code 遍历
             for ts_code in stock_mem_df["ts_code"].tolist():
 
-                list_date = stock_list_date.get(ts_code)
+                if ts_code in excluded_stock_codes:
+                    continue
 
-                if pd.isna(list_date) or not list_date or list_date <= trade_date:
-                    members.append(ts_code)
+                list_date = stock_list_date.get(ts_code)
+                delist_date = stock_delist_date.get(ts_code)
+
+                if pd.notna(list_date) and list_date and list_date > trade_date:
+                    continue
+
+                if pd.notna(delist_date) and delist_date and delist_date <= trade_date:
+                    continue
+
+                members.append(ts_code)
 
             daily_stock_members[trade_date] = members
 

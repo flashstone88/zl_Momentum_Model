@@ -2,8 +2,7 @@ import pandas as pd
 import numpy as np
 import copy
 
-
-from zipline.api import order_target_percent
+from zipline.api import order, order_target_percent
 
 
 # 实现的是一个典型的动量选股 + 反向波动率配置权重 + 定期调仓策略。
@@ -47,7 +46,10 @@ class TradingEngine:
         for sid in self.context.portfolio.positions:
 
             if sid not in self.ranking_table.index:
-                order_target_percent(sid, 0.0)
+
+                current_amount = self.context.portfolio.positions[sid].amount
+                order(sid, -current_amount)
+
                 kept_positions_list.remove(sid)
 
 
@@ -80,11 +82,37 @@ class TradingEngine:
         print(f"sum_inv_vola:\n{sum_inv_vola}")
         print(f"vola_target_weights:\n{vola_target_weights}")
 
+        # for sid, rank in new_portfolio_series.items():
+        #     weight = vola_target_weights[sid]
+        #     order_target_percent(sid, weight)
+
+
+        portfolio_value = self.context.portfolio.portfolio_value
+        data = self.appcxt.strategy_backtester.data
+
         for sid, rank in new_portfolio_series.items():
+        
             weight = vola_target_weights[sid]
-            order_target_percent(sid, weight)
+            price = data.current(sid, "price")
 
+            target_value = portfolio_value * weight
+            target_amount = int(target_value / price)
 
+            current_amount = 0
+            if sid in self.context.portfolio.positions:
+                current_amount = self.context.portfolio.positions[sid].amount
+
+            order_amount = target_amount - current_amount
+
+            print(
+                f"\nsid: {sid}, "
+                f"current_amount: {current_amount}, "
+                f"target_amount: {target_amount}, "
+                f"order_amount: {order_amount}"
+            )
+
+            if order_amount != 0:
+                order(sid, order_amount)
 
 
     def generate_trading_targets(self):
