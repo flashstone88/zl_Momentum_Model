@@ -24,18 +24,20 @@ class sPortfolio:
         # if not self._start_date:
         #     self._start_date = get_trading_day()
 
-        self._positions = None
-        self._start_positions = None
+        self._positions = {}
+        self._start_positions = {}
         self._start_cash = None
 
         self._realized_pnl = 0.0
 
         self.init_cash(self.appcxt.config.initial_capital)
 
+        self._important_attrs =[]
+
         print("context.pf initialized done")
-        print("strategy_name={}".format(self.appcxt.config.strategy_name))
-        print("initial_capital={}".format(self.appcxt.initial_capital))
-        print("self._cash={}".format(self._cash))
+        print(f"strategy_name={self.appcxt.config.strategy_name}")
+        print(f"initial_capital={self.appcxt.config.initial_capital}")
+        print(f"self._cash={self._cash}")
 
 
     @property
@@ -53,7 +55,6 @@ class sPortfolio:
     @property
     def data(self):
         return self.appcxt.strategy_backtester.data
-
 
 
     @property
@@ -132,42 +133,22 @@ class sPortfolio:
     def reset_start_cash(self):
         self._start_cash = None
 
-    def mark_to_market(self, data):
 
-        if not self._positions or len(self._positions) == 0:
+    def on_price_updated(self, event_type,price_dict):
+
+        if event_type != EventType.PRICE_UPDATED:
             return
 
-        for sid, position in self._positions.items():
+        sid = price_dict["sid"]
+        new_price = price_dict["price"]
 
-            if sid not in data:
-                continue
+        position = self._positions.get(sid)
 
-            tick = data[sid]
-
-            new_price = tick["last_px"]
-
-            if new_price is None or new_price <= 0:
-                continue
-
-            if position.latest_price == new_price:
-                continue
-
-            position.update_field("latest_price", updated_value=new_price)
-
-    def mark_to_market_backtest(self, data):
-
-        if not self._positions or len(self._positions) == 0:
+        if position is None:
             return
 
-        for sid, position in self._positions.items():
+        position.update_field("latest_price", updated_value=new_price)
 
-            _,new_price  = self.appcxt.help.get_current_price(sid)
-
-            if new_price is None or new_price <= 0:
-                print("invalid price skip sid: {}, price={}".format(sid, new_price))
-                continue
-
-            position.update_field("latest_price", updated_value=new_price)
 
     def init_cash(self, value):
         self._cash = float(value)
@@ -215,13 +196,12 @@ class sPortfolio:
             self.update_cash(released_capital + realized_pnl)
             self._realized_pnl += realized_pnl
 
-            print("")
-            print(f"[close position: sid={sid}, released_capital={released_capital}, "
-                     f"realized_pnl={realized_pnl}, cash={self.cash:.2f}]")
-            print("")
+            print(f"\n[close position: sid={sid}, released_capital={released_capital}, "
+                     f"realized_pnl={realized_pnl}, cash={self.cash:.2f}]\n")
 
-        print("------- CLOSE POSITIONS END ------")
-        print("")
+
+        print(f"\n------- CLOSE POSITIONS END ------\n")
+
 
     def clean_reset_position(self):  # """带风控参数的增强版，重置所有持仓状态"""
 
@@ -344,16 +324,17 @@ class sPortfolio:
 
         print('handle splits_&_dividends completed. current cash of sPortfolio: {}'.format(self._cash))
 
+
     def fresh_field(self, name, value, notify=True):
 
         if name.startswith("__"):
-            print("invalid field: {}".format(name))
+            print(f"invalid field: {name}")
             return
 
         internal_name = name if name.startswith("_") else "_" + name
 
         if not hasattr(self, internal_name):
-            print("invalid field: {}".format(name))
+            print(f"invalid field: {name}")
             return
 
         old_value = getattr(self, internal_name)
@@ -366,19 +347,20 @@ class sPortfolio:
         self._updated_at = self._current_dt_func()
 
         if notify and name in self._important_attrs:
-            print("")
-            print("{:-^60}".format("attribute changed of sPortfolio"))
-            print("field: {}".format(name))
-            print("old: {} -> new: {}".format(old_value, value))
+
+            print(f"\n{'attribute changed of sPortfolio':-^60}")
+            print(f"field: {name}")
+            print(f"old value: {old_value} -> new value: {value}")
 
             self.notify_observers(
                 event_type=EventType.ATTRIBUTE_CHANGED,
-                data={
+                data_dict={
                     "attr": name,
-                    "old": old_value,
-                    "new": value
+                    "old value": old_value,
+                    "new value": value
                 }
             )
+
 
     def to_dict(self):
 

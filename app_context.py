@@ -23,6 +23,8 @@ class AppContext:
 
         self.config = Config()
 
+        self.observable = None
+        self.event_type = EventType
 
         self.mom_strategy = None
         self.strategy_backtester = None
@@ -31,15 +33,16 @@ class AppContext:
         self.sPortfolio = None
         self.sTrade =None
 
-        self.observable = None
-        self.event_type = EventType
-
         self.trading_engine = None
         self.helper = None
 
 
         self._bootstrap()
 
+        self.observable.add_observer(self.sPortfolio.on_price_updated)
+        self.observable.add_observer(self.sTrade.on_trade_executed)
+        self.observable.add_observer(self.sPositions.on_trade_executed)
+        self.observable.add_observer(self.sPortfolio.on_trade_executed)
 
 
     def _bootstrap(self):

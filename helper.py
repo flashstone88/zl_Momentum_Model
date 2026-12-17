@@ -42,6 +42,30 @@ class Helper:
         return self.appcxt.strategy_backtester.data
 
 
+    def get_current_price(self, sid):
+
+        if self.data is None or sid is None:
+            return None, None
+
+        try:
+            price = self.data.current(sid, "price")
+            close = self.data.current(sid, "close")
+        except (KeyError, ValueError, LookupError) as e:
+            print(f"Cannot get current price: sid={sid}, error={e}")
+            return None, None
+
+        if pd.notna(price) and price > 0:
+            return None, price
+
+        if pd.notna(close) and close > 0:
+            return None, close
+
+        print(f"Invalid current price: sid={sid}, price={price}, close={close}")
+
+        return None, None
+
+    '''
+
     def get_current_price(self,sid):
 
         if self.data is None or sid is None:
@@ -80,9 +104,15 @@ class Helper:
             return bar, close
 
         return bar, None
+        
+    '''
+
 
 
     def standardize_sid(self,sid):
+
+        if not isinstance(sid, str):
+            sid = sid.symbol
 
         sid = sid.strip().upper()
 

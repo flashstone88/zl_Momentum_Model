@@ -2,8 +2,6 @@
 
 class sPositions:
 
-    _important_attrs = ["amount"]
-
     def __init__(self, appcxt):
 
         # super().__init__()  #继承观察模式父类
@@ -13,11 +11,12 @@ class sPositions:
 
         self._appcxt = appcxt
 
+        self._sid = None # self.appcxt.helper.standardize_sid(sid)
+        self._symbol = None #self.appcxt.helper.ex_standardize_sid(symbol)
 
-        self._sid = normalize_sid(sid)
-        self._symbol = ex_standardize_sid(symbol)
+        self._current_dt_func = None #current_dt_func
 
-        self._current_dt_func = current_dt_func
+        self._important_attrs = ["amount"]
 
         self._update_interval = 5.0
         self._strategy_name = None
@@ -48,10 +47,10 @@ class sPositions:
         self._realized_pnl = 0.0
 
         self._created_at = None
-        self._updated_at = self._current_dt_func()
+        self._updated_at = None #self._current_dt_func()
         self._closed_at = None
 
-        self._last_update_time = self._current_dt_func()
+        self._last_update_time = None #self._current_dt_func()
 
 
     @property
@@ -229,9 +228,9 @@ class sPositions:
         setattr(self, internal_name, update_value)
 
         if name == "realized_pnl":
-            self.notify_observers(
+            self.appcxt.observable.notify_observers(
                 event_type=EventType.POSITION_REALIZED_PNL_CHANGED,
-                data={
+                data_dict={
                     "sid": self._sid,
                     "old_realized_pnl": old_value,
                     "new_realized_pnl": update_value,
@@ -248,13 +247,13 @@ class sPositions:
             # print("field: {}".format(name))
             # print("old: {} -> update_value: {}".format(old_value, update_value))
 
-            self.notify_observers(
+            self.appcxt.observable.notify_observers(
                 event_type=EventType.ATTRIBUTE_CHANGED,
-                data={
+                data_dict={
                     "sid": self._sid,
                     "attr": name,
-                    "old": old_value,
-                    "new": update_value
+                    "old value": old_value,
+                    "new value": update_value
                 }
             )
 
@@ -285,9 +284,9 @@ class sPositions:
             f"close_position: {self._sid}, at:{self._closed_at}, previous amount={prev_amount}, realized_pnl={pnl_this_close}")
         print("")
 
-        self.notify_observers(
+        self.appcxt.observable.notify_observers(
             event_type=EventType.POSITION_CLOSED,
-            data={
+            data_dict={
                 "sid": self._sid,
                 "amount": self._amount,
                 "avg_cost": self._avg_cost,

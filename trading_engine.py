@@ -158,10 +158,10 @@ class TradingEngine:
             return
 
         # 6. Record order information
-        norm_sid = self.appcxt.helper.normalize_sid(sid)
+        std_sid = self.appcxt.helper.standardize_sid(sid)
 
         self.order_info[order_id] = {
-            "sid": norm_sid,
+            "sid": std_sid,
             "create_time": current_dt,
             "last_update_time": current_dt,
             "status": None,

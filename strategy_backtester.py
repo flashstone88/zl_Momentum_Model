@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 
+from pprint import pprint
 
 import matplotlib.pyplot as plt
 import pyfolio as pf
@@ -29,8 +30,10 @@ class StrategyBacktester:
         self.context = None
         self.data = None
 
-
         self.perf = None
+
+        self._last_market_prices = {}
+        self._published_transactions = set()
 
 
 
@@ -99,14 +102,22 @@ class StrategyBacktester:
 
 
 
-
     def handle_data(self,context, data):
 
+        # print(f"context type: {type(context)}")
+        # print(f"context attrs: {context.__dict__.keys()}")
+        #
+        # print(f"metrics_tracker type: {type(context.metrics_tracker)}")
+        # print(f"metrics_tracker attrs: {context.metrics_tracker.__dict__.keys()}")
+
+        self._on_price_changes(data)
 
         is_balance_day = self.appcxt.trade_day_scheduler.check_rebalance_day()
 
         if is_balance_day:
             self.rebalance(context, data)
+
+        self.get_transactions()
 
 
     def after_trading_end(self, context, data):
@@ -207,6 +218,69 @@ class StrategyBacktester:
         print(f"Total Return: {total_ret:.2%}")
         print(f"Annualized Return: {ann_ret:.2%}")
         print(f"Max Drawdown: {maxdd:.2%}")
+
+
+    def _on_price_changes(self, data):
+
+        for position in self.appcxt.sPortfolio.active_positions:
+
+            sid = position.sid
+
+            new_price = data.current(sid, "price")
+
+            if pd.isna(new_price) or new_price <= 0:
+                continue
+
+            old_price = self._last_market_prices.get(sid)
+
+            if old_price is None:
+                old_price = position.latest_price
+
+            if old_price == new_price:
+                continue
+
+            self._last_market_prices[sid] = new_price
+
+            self.appcxt.observable.notify_observers(
+                event_type=self.appcxt.event_type.PRICE_UPDATED,
+                data_dict={
+                    "sid": sid,
+                    "new_price": new_price,
+                    "old_price": old_price,
+                }
+            )
+
+    def get_transactions(self):
+
+        transactions = self.context.metrics_tracker._ledger.transactions()
+
+        for transaction in transactions:
+
+            transaction_id = (
+                transaction["order_id"],
+                transaction["dt"],
+                transaction["sid"],
+                transaction["amount"],
+                transaction["price"],
+                transaction["commission"]
+            )
+
+            if transaction_id in self._published_transactions:
+                continue
+
+            print("")
+            print("========== New Transaction ==========")
+            pprint(transaction, sort_dicts=False)
+
+            self.appcxt.observable.notify_observers(
+                event_type=self.appcxt.event_type.TRADE_EXECUTED,
+                data_dict=transaction
+            )
+
+            self._published_transactions.add(transaction_id)
+
+        return transactions
+
 
 
 

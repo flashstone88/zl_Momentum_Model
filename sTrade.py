@@ -17,13 +17,12 @@ class sTrade:
         print("")
         print("Initializing s_Trade...")
 
-        state_persistence = self.context.pf.state_persistence
-
-        # 如果持久话记录中有数据，直接读取数据恢复
-        all_trades = state_persistence.all_trades
-        if all_trades:
-            self._all_trades = all_trades
-            print(f"restore all trades from persistence: {all_trades}")
+        # state_persistence = self.context.pf.state_persistence
+        # # 如果持久话记录中有数据，直接读取数据恢复
+        # all_trades = state_persistence.all_trades
+        # if all_trades:
+        #     self._all_trades = all_trades
+        #     print(f"restore all trades from persistence: {all_trades}")
 
 
     @property
@@ -54,6 +53,24 @@ class sTrade:
     @property
     def synced_trades(self):
         return self._synced_trades
+
+
+
+    def on_trade_executed(self, event_type, data_dict):
+
+        if event_type != self.appcxt.event_type.TRADE_EXECUTED:
+            return
+
+        print("")
+        print("[sTrade] Received TRADE_EXECUTED event")
+
+        print(f"sid: {data_dict['sid']}")
+        print(f"amount: {data_dict['amount']}")
+        print(f"price: {data_dict['price']}")
+        print(f"dt: {data_dict['dt']}")
+        print(f"order_id: {data_dict['order_id']}")
+        print(f"commission: {data_dict['commission']}")
+
 
 
     def _sync_unsynced_trades_to_sportfolio (self, unsynced_trades):
