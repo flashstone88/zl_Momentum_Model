@@ -1,12 +1,18 @@
-class sPosition(Observable):
+
+
+class sPositions:
+
     _important_attrs = ["amount"]
 
-    def __init__(self, sid, symbol, current_dt_func):
+    def __init__(self, appcxt):
 
-        super().__init__()
+        # super().__init__()  #继承观察模式父类
 
-        if current_dt_func is None:
-            raise ValueError("current_dt_func is required")
+        if appcxt is None:
+            raise RuntimeError("appcxt missing")
+
+        self._appcxt = appcxt
+
 
         self._sid = normalize_sid(sid)
         self._symbol = ex_standardize_sid(symbol)
@@ -46,6 +52,24 @@ class sPosition(Observable):
         self._closed_at = None
 
         self._last_update_time = self._current_dt_func()
+
+
+    @property
+    def appcxt(self):
+        return self._appcxt
+
+    @property
+    def observable(self):
+        return self.appcxt.observable
+
+    @property
+    def context(self):
+        return self.appcxt.strategy_backtester.context
+
+    @property
+    def data(self):
+        return self.appcxt.strategy_backtester.data
+
 
     @property
     def sid(self):
@@ -177,25 +201,25 @@ class sPosition(Observable):
     def update_field(self, name, updated_value=None, increased_value=None, increment=False):
 
         if name.startswith("__"):
-            log.info("invalid field: {}".format(name))
+            print("invalid field: {}".format(name))
             return
 
         internal_name = name if name.startswith("_") else "_" + name
 
         if not hasattr(self, internal_name):
-            log.info("invalid field: {}".format(name))
+            print("invalid field: {}".format(name))
             return
 
         old_value = getattr(self, internal_name)
 
         if increment:
             if increased_value is None:
-                log.info(f"invalid increased_value for field: {name}")
+                print(f"invalid increased_value for field: {name}")
                 return
             update_value = old_value + increased_value
         else:
             if updated_value is None:
-                log.info(f"invalid updated_value for field: {name}")
+                print(f"invalid updated_value for field: {name}")
                 return
             update_value = updated_value
 
@@ -218,11 +242,11 @@ class sPosition(Observable):
         self._updated_at = self._current_dt_func()
 
         if name in self._important_attrs:
-            # log.info("\n")
-            # log.info("{:-^60}".format("attribute changed of sPosition"))
-            # log.info("sid: {}".format(self._sid))
-            # log.info("field: {}".format(name))
-            # log.info("old: {} -> update_value: {}".format(old_value, update_value))
+            # print("\n")
+            # print("{:-^60}".format("attribute changed of sPosition"))
+            # print("sid: {}".format(self._sid))
+            # print("field: {}".format(name))
+            # print("old: {} -> update_value: {}".format(old_value, update_value))
 
             self.notify_observers(
                 event_type=EventType.ATTRIBUTE_CHANGED,
@@ -241,7 +265,7 @@ class sPosition(Observable):
     def close_position(self):
 
         if self._closed_at:
-            log.info("[sPosition] {} already closed at {} skip.".format(self._sid, self._closed_at))
+            print("[sPosition] {} already closed at {} skip.".format(self._sid, self._closed_at))
             return
 
         prev_amount = self._amount
@@ -256,10 +280,10 @@ class sPosition(Observable):
 
         self.update_field("closed_at", updated_value=self._current_dt_func())
 
-        log.info("")
-        log.info(
+        print("")
+        print(
             f"close_position: {self._sid}, at:{self._closed_at}, previous amount={prev_amount}, realized_pnl={pnl_this_close}")
-        log.info("")
+        print("")
 
         self.notify_observers(
             event_type=EventType.POSITION_CLOSED,
@@ -278,8 +302,8 @@ class sPosition(Observable):
         self.update_field("enable_amount", updated_value=self._amount)
         self.update_field("today_amount", updated_value=0.0)
 
-        # log.info("")
-        # log.info("[sPosition] reset_pos_amount: {}".format(self._sid))
+        # print("")
+        # print("[sPosition] reset_pos_amount: {}".format(self._sid))
 
     # ==================================================
     # serialization of sPositions

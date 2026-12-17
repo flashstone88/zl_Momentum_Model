@@ -6,8 +6,15 @@ from config import Config
 from mom_strategy import MomentumStrategy
 from strategy_backtester import StrategyBacktester
 from trade_day_scheduler import TradeDayScheduler
-from trading_engine import TradingEngine
 
+from sTrade import sTrade
+from sPositions import sPositions
+from sPortfolio import sPortfolio
+from observable import Observable
+from event_type import EventType
+
+from trading_engine import TradingEngine
+from helper import Helper
 
 
 class AppContext:
@@ -16,9 +23,20 @@ class AppContext:
 
         self.config = Config()
 
+
         self.mom_strategy = None
         self.strategy_backtester = None
+
+        self.sPositions = None
+        self.sPortfolio = None
+        self.sTrade =None
+
+        self.observable = None
+        self.event_type = EventType
+
         self.trading_engine = None
+        self.helper = None
+
 
         self._bootstrap()
 
@@ -29,7 +47,14 @@ class AppContext:
         self.mom_strategy = MomentumStrategy(self)
         self.strategy_backtester = StrategyBacktester(self)
         self.trade_day_scheduler = TradeDayScheduler(self)
+
+        self.observable = Observable(self)
+        self.sPositions = sPositions(self)
+        self.sPortfolio = sPortfolio(self)
+        self.sTrade = sTrade(self)
+
         self.trading_engine = TradingEngine(self)
+        self.helper = Helper(self)
 
 
     def run_backtest(self):

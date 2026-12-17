@@ -1,55 +1,60 @@
 
-class sPortfolio(Observable):
+from zipline.api import order, order_target_percent, get_order,get_open_orders,cancel_order
 
-    def __init__(self, config, current_dt_func):
+class sPortfolio:
 
-        super().__init__()
+    def __init__(self, appcxt):
 
-        if current_dt_func is None:
-            raise ValueError("current_dt_func is required")
+        # super().__init__()  # 继承观察模式父类
 
-        self._current_dt_func = current_dt_func
+        if appcxt is None:
+            raise RuntimeError("appcxt missing")
 
-        log.info("")
-        log.info("Initializing s Portfolio...")
+        self._appcxt = appcxt
 
-        self._config = config
+        print("")
+        print("Initializing s Portfolio...")
 
-        self._strategy_name = config.strategy_name
-        self._initial_capital = config.initial_capital
-
-        self._file_name = config.filename
-        self._file_path = config.file_path_base
-
-        self._start_date = config.start_date
-        if not self._start_date:
-            self._start_date = get_trading_day()
+        # self._config = config
+        # self._strategy_name = config.strategy_name
+        # self._initial_capital = config.initial_capital
+        # self._file_name = config.filename
+        # self._file_path = config.file_path_base
+        # self._start_date = config.start_date
+        # if not self._start_date:
+        #     self._start_date = get_trading_day()
 
         self._positions = None
-
         self._start_positions = None
         self._start_cash = None
 
         self._realized_pnl = 0.0
 
-        self.init_cash(self.config.initial_capital)
+        self.init_cash(self.appcxt.config.initial_capital)
 
-        log.info("context.pf initialized done")
-        log.info("strategy_name={}".format(self.config.strategy_name))
-        log.info("initial_capital={}".format(self.initial_capital))
-        log.info("self._cash={}".format(self._cash))
+        print("context.pf initialized done")
+        print("strategy_name={}".format(self.appcxt.config.strategy_name))
+        print("initial_capital={}".format(self.appcxt.initial_capital))
+        print("self._cash={}".format(self._cash))
 
-    @property
-    def config(self):
-        return self._config
 
     @property
-    def strategy_name(self):
-        return self._strategy_name
+    def appcxt(self):
+        return self._appcxt
 
     @property
-    def initial_capital(self):
-        return self._initial_capital
+    def observable(self):
+        return self.appcxt.observable
+
+    @property
+    def context(self):
+        return self.appcxt.strategy_backtester.context
+
+    @property
+    def data(self):
+        return self.appcxt.strategy_backtester.data
+
+
 
     @property
     def cash(self):
@@ -85,13 +90,13 @@ class sPortfolio(Observable):
 
     @property
     def pnl(self):
-        return self.portfolio_value - self.initial_capital
+        return self.portfolio_value - self.appcxt.config.initial_capital
 
     @property
     def returns(self):
-        if self.initial_capital == 0:
+        if self.appcxt.config.initial_capital == 0:
             return 0.0
-        return (self.portfolio_value - self.initial_capital) / self.initial_capital
+        return (self.portfolio_value - self.appcxt.config.initial_capital) / self.appcxt.config.initial_capital
 
     @property
     def position_sids(self):
@@ -111,7 +116,7 @@ class sPortfolio(Observable):
             for position in self.active_positions
         }
 
-        log.info(f"start position init done !")
+        print(f"start position init done !")
 
     def init_start_cash(self):
 
@@ -120,7 +125,7 @@ class sPortfolio(Observable):
 
         self._start_cash = self._cash
 
-        log.info(f"start cash init done !")
+        print(f"start cash init done !")
 
     def reset_start_positions(self):
         self._start_positions = None
@@ -156,10 +161,10 @@ class sPortfolio(Observable):
 
         for sid, position in self._positions.items():
 
-            new_price, price_change_rate = get_current_price(data, sid, max_retries=3, retry_delay=2)
+            _,new_price  = self.appcxt.help.get_current_price(sid)
 
             if new_price is None or new_price <= 0:
-                log.warning("invalid price skip sid: {}, price={}".format(sid, new_price))
+                print("invalid price skip sid: {}, price={}".format(sid, new_price))
                 continue
 
             position.update_field("latest_price", updated_value=new_price)
@@ -184,15 +189,15 @@ class sPortfolio(Observable):
         elif isinstance(sids, str):
             sids = [sids]  # 单个 sid 转为列表
 
-        log.info("")
-        log.info("------ CLOSE POSITIONS START ------")
+        print("")
+        print("------ CLOSE POSITIONS START ------")
 
         for sid in sids:
 
             pos = self._positions.get(sid)
 
             if pos is None:
-                log.info("skip missing position sid={}".format(sid))
+                print("skip missing position sid={}".format(sid))
                 continue
 
             if pos.closed_at:
@@ -210,13 +215,13 @@ class sPortfolio(Observable):
             self.update_cash(released_capital + realized_pnl)
             self._realized_pnl += realized_pnl
 
-            log.info("")
-            log.info(f"[close position: sid={sid}, released_capital={released_capital}, "
+            print("")
+            print(f"[close position: sid={sid}, released_capital={released_capital}, "
                      f"realized_pnl={realized_pnl}, cash={self.cash:.2f}]")
-            log.info("")
+            print("")
 
-        log.info("------- CLOSE POSITIONS END ------")
-        log.info("")
+        print("------- CLOSE POSITIONS END ------")
+        print("")
 
     def clean_reset_position(self):  # """带风控参数的增强版，重置所有持仓状态"""
 
@@ -230,7 +235,7 @@ class sPortfolio(Observable):
             if abs(pos.position_value) > threshold or pos.amount > 0:
                 to_keep[sid] = pos
             else:
-                log.warning("removing zero-position: {} (value={:.2f})".format(sid, pos.position_value))
+                print("removing zero-position: {} (value={:.2f})".format(sid, pos.position_value))
 
         self._positions = to_keep
 
@@ -239,12 +244,12 @@ class sPortfolio(Observable):
             assert pos.enable_amount == pos.amount, "enable_amount mismatch for {}".format(pos.sid)
             assert pos.today_amount == 0, "today_amount not reset for {}".format(pos.sid)
 
-        log.info("CLEAN RESET COMPLETED")
+        print("CLEAN RESET COMPLETED")
 
-        # log.info('')
-        # log.info('output positions for checking before Cleaning & Reset')
+        # print('')
+        # print('output positions for checking before Cleaning & Reset')
         # self.output_positions()
-        # log.info('')
+        # print('')
 
     def _update_position_after_exrights(self, pos, exrights_row):
         """
@@ -259,7 +264,7 @@ class sPortfolio(Observable):
 
         self.update_cash(cash_bonus - cash_paid_for_rationed)
 
-        log.info(
+        print(
             f"sid:{pos.sid} cash update: +{cash_bonus} (bonus) -{cash_paid_for_rationed} (rationed) = {self._cash}")
 
         # amount update
@@ -279,31 +284,31 @@ class sPortfolio(Observable):
         pos.update_field("avg_cost", updated_value=new_avg_cost)
         pos.update_field("amount", updated_value=new_amount, increased_value=add_amount, increment=True)
 
-        log.info(
+        print(
             f"sid:{pos.sid} updated pos -> amount: {new_amount}, latest_price: {new_price}, avg_cost: {new_avg_cost}")
 
     def handle_splits_and_dividends(self, current_date):
 
-        # log.info('')
-        # log.info('checking & update div, allotted送股, rationed配股, bonus... beginning...')
-        # log.info('')
+        # print('')
+        # print('checking & update div, allotted送股, rationed配股, bonus... beginning...')
+        # print('')
 
         if not self._positions:
-            log.info('')
-            log.info('self._positions is None, no need to do splits_and_dividends.')
-            log.info('')
+            print('')
+            print('self._positions is None, no need to do splits_and_dividends.')
+            print('')
             return
 
-        # log.info('Current cash of sPortfolio before processing: {}'.format(self._cash))
+        # print('Current cash of sPortfolio before processing: {}'.format(self._cash))
 
         for sid in list(self._positions.keys()):  # 只快照 key
             pos = self._positions[sid]  # 每次从真实 dict 取对象
 
             sid_base_position = get_position(sid)
-            # log.info("sid_base_position of sid:{}: {}".format(sid,sid_base_position))
+            # print("sid_base_position of sid:{}: {}".format(sid,sid_base_position))
 
             if sid_base_position is None or sid_base_position.amount is None or sid_base_position.amount == 0:
-                log.warning("No sid_base_position for sid: {}. Removing zeroing pos in self._positions.".format(sid))
+                print("No sid_base_position for sid: {}. Removing zeroing pos in self._positions.".format(sid))
 
                 pos.update_field("amount", updated_value=0)
                 pos.update_field("enable_amount", updated_value=0)
@@ -312,19 +317,19 @@ class sPortfolio(Observable):
                 continue
 
             '''      
-            log.info(f"Processing sid: {sid} current amount: {pos.amount}, latest_price: {pos.latest_price}, avg_cost: {pos.avg_cost}")            
+            print(f"Processing sid: {sid} current amount: {pos.amount}, latest_price: {pos.latest_price}, avg_cost: {pos.avg_cost}")            
             '''
 
             exrights_data = get_stock_exrights(sid, current_date)
 
-            # log.info("sid:{} exrights_data: {}".format(sid, exrights_data))
+            # print("sid:{} exrights_data: {}".format(sid, exrights_data))
 
             if exrights_data is not None and not exrights_data.empty:
                 exrights_row = exrights_data.iloc[0]
 
-                # log.info('\n')
+                # print('\n')
                 # self._update_position_after_exrights(pos, exrights_row)
-                # log.info('\n')
+                # print('\n')
 
             pos_amount = self._positions[sid].amount
 
@@ -337,18 +342,18 @@ class sPortfolio(Observable):
             else:
                 pos.update_field("amount_ratio", updated_value=(pos_amount / base_amt))
 
-        log.info('handle splits_&_dividends completed. current cash of sPortfolio: {}'.format(self._cash))
+        print('handle splits_&_dividends completed. current cash of sPortfolio: {}'.format(self._cash))
 
     def fresh_field(self, name, value, notify=True):
 
         if name.startswith("__"):
-            log.info("invalid field: {}".format(name))
+            print("invalid field: {}".format(name))
             return
 
         internal_name = name if name.startswith("_") else "_" + name
 
         if not hasattr(self, internal_name):
-            log.info("invalid field: {}".format(name))
+            print("invalid field: {}".format(name))
             return
 
         old_value = getattr(self, internal_name)
@@ -361,10 +366,10 @@ class sPortfolio(Observable):
         self._updated_at = self._current_dt_func()
 
         if notify and name in self._important_attrs:
-            log.info("")
-            log.info("{:-^60}".format("attribute changed of sPortfolio"))
-            log.info("field: {}".format(name))
-            log.info("old: {} -> new: {}".format(old_value, value))
+            print("")
+            print("{:-^60}".format("attribute changed of sPortfolio"))
+            print("field: {}".format(name))
+            print("old: {} -> new: {}".format(old_value, value))
 
             self.notify_observers(
                 event_type=EventType.ATTRIBUTE_CHANGED,
@@ -438,22 +443,22 @@ class sPortfolio(Observable):
         self.init_cash(cash)
 
 
-        log.info("\n")
-        log.info("updated portfolio data:")
-        log.info("cash: {}".format(self._cash))
-        log.info("positions value: {}".format(self.positions_value))
-        log.info("pnl: {}".format(self.pnl))
-        log.info("portfolio value: {}".format(self.portfolio_value))
-        log.info("returns: {}".format(self.returns))
-        log.info("initial capital: {}".format(self._initial_capital))
-        log.info("strategy_name: {}".format(self.config.strategy_name))
+        print("\n")
+        print("updated portfolio data:")
+        print("cash: {}".format(self._cash))
+        print("positions value: {}".format(self.positions_value))
+        print("pnl: {}".format(self.pnl))
+        print("portfolio value: {}".format(self.portfolio_value))
+        print("returns: {}".format(self.returns))
+        print("initial capital: {}".format(self._initial_capital))
+        print("strategy_name: {}".format(self.config.strategy_name))
 
     def restore_from_backup(self, context):
 
         portfolio_dict = context.pf.state_persistence.sportfolio
 
         if portfolio_dict is None:
-            log.info("No portfolio data found.")
+            print("No portfolio data found.")
             return False
 
         self.load_dict(portfolio_dict)
@@ -462,7 +467,7 @@ class sPortfolio(Observable):
 
         self._last_save_hash = None
 
-        log.info("Portfolio restored successfully from persistence.")
+        print("Portfolio restored successfully from persistence.")
 
         return True
 
@@ -472,7 +477,7 @@ class sPortfolio(Observable):
         # mPortfolio=context.pf
 
         if not all_positions_raw:
-            log.info("context.portfolio.positions is a empty, can NOT custom context.pf list built.")
+            print("context.portfolio.positions is a empty, can NOT custom context.pf list built.")
 
             return
 
@@ -482,11 +487,11 @@ class sPortfolio(Observable):
             for sid, pos in all_positions_raw.items()
         }
 
-        # log.info('output portfolios details of all strategies:')
+        # print('output portfolios details of all strategies:')
         # output_positions_of_all_strategies(all_positions)
 
-        # log.info('\n')
-        # log.info("custom_initial_built_list: {}".format(custom_initial_built_list))
+        # print('\n')
+        # print("custom_initial_built_list: {}".format(custom_initial_built_list))
 
         # 标准化 custom_initial_built_list
         normalized_built_list = {
@@ -494,7 +499,7 @@ class sPortfolio(Observable):
             for sid, info in custom_initial_built_list.items()
         }
 
-        log.info("normalized_built_list: \n{}".format(normalized_built_list))
+        print("normalized_built_list: \n{}".format(normalized_built_list))
 
         # 删除不在 all_positions 的 context.pf 股票
         sids_to_remove = [
@@ -506,18 +511,18 @@ class sPortfolio(Observable):
         for sid in sids_to_remove:
             self._positions.pop(sid, None)  # safer deletion
 
-        log.info('\n')
-        log.info("sids_to_remove: {}".format(sids_to_remove))
-        # log.info('\n')
-        # log.info('output sPortfolio after stock_to_remove:')
+        print('\n')
+        print("sids_to_remove: {}".format(sids_to_remove))
+        # print('\n')
+        # print('output sPortfolio after stock_to_remove:')
         # output_Portfolio(self)
 
-        log.info('self._positions:')
-        log.info(self._positions)
-        log.info('\n')
+        print('self._positions:')
+        print(self._positions)
+        print('\n')
 
         for sid, pos in all_positions.items():
-            # log.info("sid: {}, pos: {}".format(sid, pos))
+            # print("sid: {}, pos: {}".format(sid, pos))
 
             if sid not in normalized_built_list:
                 continue  # 只处理 custom_initial_built_list 内的股票
@@ -560,7 +565,7 @@ class sPortfolio(Observable):
 
             pnl = (latest_price - avg_cost) * target_amount
 
-            mpos.update_field("strategy_name", updated_value=self._config.strategy_name)
+            mpos.update_field("strategy_name", updated_value=self.appcxt.config.strategy_name)
             mpos.update_field("name", updated_value=built_info.get("name"))
             mpos.update_field("business_type", updated_value=str(pos.business_type).upper())
             mpos.update_field("today_amount", updated_value=0)
@@ -577,50 +582,50 @@ class sPortfolio(Observable):
             if not mpos.created_at:
                 mpos.update_field("created_at", updated_value=current_dt)
 
-            log.info("-" * 50)
+            print("-" * 50)
 
-            log.info("original position for {}:".format(sid))
-            log.info("name: {}".format(built_info.get('name')))
-            log.info("amount: {}".format(pos.amount))
-            log.info("enable_amount: {}".format(pos.enable_amount))
-            log.info("cost_basis: {}".format(pos.cost_basis))
-            log.info("last_sale_price: {}".format(pos.last_sale_price))
-            log.info("market_value: {}".format(pos.last_sale_price * pos.amount))
-            log.info("pnl: {}".format(pos.pnl))
-            log.info("business_type: {}".format(pos.business_type))
+            print("original position for {}:".format(sid))
+            print("name: {}".format(built_info.get('name')))
+            print("amount: {}".format(pos.amount))
+            print("enable_amount: {}".format(pos.enable_amount))
+            print("cost_basis: {}".format(pos.cost_basis))
+            print("last_sale_price: {}".format(pos.last_sale_price))
+            print("market_value: {}".format(pos.last_sale_price * pos.amount))
+            print("pnl: {}".format(pos.pnl))
+            print("business_type: {}".format(pos.business_type))
 
-            log.info('')
+            print('')
 
-            log.info("rebuilt position for {}:".format(sid))
+            print("rebuilt position for {}:".format(sid))
 
-            log.info("strategy_name: {}".format(mpos.strategy_name))
-            log.info("amount_ratio: {}".format(mpos.amount_ratio))
-            log.info("amount: {}".format(mpos.amount))
-            log.info("enable_amount: {}".format(mpos.enable_amount))
-            log.info("latest_price: {}".format(mpos.latest_price))
-            log.info("avg_cost: {}".format(mpos.avg_cost))
-            log.info("capital_used: {}".format(mpos.capital_used))
-            log.info("position_value: {}".format(mpos.position_value))
-            log.info("pnl: {}".format(mpos.pnl))
-            log.info("created_at: {}".format(mpos.created_at))
+            print("strategy_name: {}".format(mpos.strategy_name))
+            print("amount_ratio: {}".format(mpos.amount_ratio))
+            print("amount: {}".format(mpos.amount))
+            print("enable_amount: {}".format(mpos.enable_amount))
+            print("latest_price: {}".format(mpos.latest_price))
+            print("avg_cost: {}".format(mpos.avg_cost))
+            print("capital_used: {}".format(mpos.capital_used))
+            print("position_value: {}".format(mpos.position_value))
+            print("pnl: {}".format(mpos.pnl))
+            print("created_at: {}".format(mpos.created_at))
 
-            log.info("-" * 50)
+            print("-" * 50)
 
         self._restore_cash()
 
     def output_positions(self):
 
         if not self.active_positions:
-            log.info("No active positions available.")
+            print("No active positions available.")
             return
 
         for position in self.active_positions:
             sid = position.sid
             position_dict = position.to_dict()  # 将 sPosition 转为字典
 
-            log.info('')
-            log.info("Position of {}:".format(sid))
+            print('')
+            print("Position of {}:".format(sid))
 
             for key, value in position_dict.items():
-                log.info("  {}: {}".format(key, value))
-            log.info('')
+                print("  {}: {}".format(key, value))
+            print('')

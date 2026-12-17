@@ -25,13 +25,13 @@ class Config:
 
         self.config_path = Path(r"D:\strategygo\shared_infra\future_shared_infra\tq\config.json")
 
-        self.initial_capital = 10000000
+        self.initial_capital = 1000000
 
         self.momentum_window = 6
         self.minimum_momentum = 40
         self.candidate_size = 50
-        self.portfolio_size = 20
-        self.vola_window = 5
+        self.portfolio_size = 4
+        self.vola_window = self.momentum_window -1
 
         self.emafast = 3
         self.emaslow = 6
@@ -48,7 +48,7 @@ class Config:
         # self.end_dt   = date(2026, 9,14)
 
         self.start_dt = pd.Timestamp(2025, 1, 1)
-        self.end_dt = pd.Timestamp(2025, 12, 31)
+        self.end_dt = pd.Timestamp(2025, 1, 31)
 
         self.rebalance_interval_days = 5
 

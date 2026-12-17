@@ -100,7 +100,6 @@ class StrategyBacktester:
 
 
 
-
     def handle_data(self,context, data):
 
 
