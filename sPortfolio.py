@@ -193,7 +193,6 @@ class sPortfolio:
 
 
 
-
     def _open_sid_position(self, data_dict):
 
         deal_value,commission,tax,transfer = self._calc_trade_cost(data_dict)
@@ -255,7 +254,7 @@ class sPortfolio:
             add_enable_amount = add_amount
             realized_pnl = (data_dict['price'] - pos.avg_cost) * abs(add_amount) - fees
 
-            print(f'[update position] realized_pnl: {realized_pnl:.2f}')
+            print(f"[update position] realized_pnl: {realized_pnl:.2f}")
 
 
         new_amount = prev_amount + add_amount
@@ -346,7 +345,7 @@ class sPortfolio:
             sids = [sids]  # 单个 sid 转为列表
 
         print("")
-        print("------ CLOSE POSITIONS START ------")
+        print("------ Close Positons Start ------")
 
         for sid in sids:
 
@@ -375,7 +374,7 @@ class sPortfolio:
                      f"realized_pnl={realized_pnl}, cash={self.cash:.2f}]\n")
 
 
-        print(f"\n------- CLOSE POSITIONS END ------\n")
+        print(f"\n------- Close Positions End ------\n")
 
 
 
@@ -442,6 +441,7 @@ class sPortfolio:
 
         print(
             f"sid:{pos.sid} updated pos -> amount: {new_amount}, latest_price: {new_price}, avg_cost: {new_avg_cost}")
+
 
     def handle_splits_and_dividends(self, current_date):
 
@@ -538,6 +538,9 @@ class sPortfolio:
             )
 
 
+    def get_sportfolio(self):
+        return self.to_dict()
+
     def to_dict(self):
 
         return {
@@ -557,8 +560,6 @@ class sPortfolio:
             'start_positions': self._start_positions,
         }
 
-    def get_sportfolio(self):
-        return self.to_dict()
 
 
     def load_dict(self, d):
@@ -583,6 +584,7 @@ class sPortfolio:
             self._positions[sid] = self.appcxt.sPositions.from_dict(pos_dict)
 
         self._start_positions = d.get('start_positions')
+
 
     def _restore_cash(self):
 
@@ -794,3 +796,86 @@ class sPortfolio:
             for key, value in position_dict.items():
                 print("  {}: {}".format(key, value))
             print('')
+
+
+
+    def output_compare_positions(self):
+
+        zipline_positions = self.context.portfolio.positions
+
+        strategy_positions = {
+            pos.sid.symbol if not isinstance(pos.sid, str) else pos.sid: pos
+            for pos in self._positions.values()
+        }
+
+        zipline_position_dict = {
+            sid.symbol: position
+            for sid, position in zipline_positions.items()
+        }
+
+        all_sids = sorted(set(strategy_positions) | set(zipline_position_dict))
+
+        print("")
+        print("=" * 150)
+        print("Strategy Positions vs Zipline Positions")
+        print("=" * 150)
+
+        print(f"Strategy total positions: {len(self._positions)}")
+        print(f"Strategy active positions: {len(self.active_positions)}")
+        print(f"Zipline total positions: {len(zipline_positions)}")
+        print("-" * 150)
+
+        print(
+            f"{'SID':<14}"
+            f"{'Strategy Amount':>16}"
+            f"{'Zipline Amount':>16}"
+            f"{'Amount Diff':>14}"
+            f"{'Strategy Price':>16}"
+            f"{'Zipline Price':>16}"
+            f"{'Price Diff':>14}"
+            f"{'Strategy Cost':>16}"
+            f"{'Zipline Cost':>16}"
+            f"{'Cost Diff':>14}"
+            f"{'Status':>12}"
+        )
+        print("-" * 150)
+
+        for sid in all_sids:
+
+            strategy_position = strategy_positions.get(sid)
+            zipline_position = zipline_position_dict.get(sid)
+
+            strategy_amount = strategy_position.amount if strategy_position else 0
+            zipline_amount = zipline_position.amount if zipline_position else 0
+
+            strategy_price = strategy_position.latest_price if strategy_position else 0
+            zipline_price = zipline_position.last_sale_price if zipline_position else 0
+
+            strategy_cost = strategy_position.avg_cost if strategy_position else 0
+            zipline_cost = zipline_position.cost_basis if zipline_position else 0
+
+            amount_diff = strategy_amount - zipline_amount
+            price_diff = strategy_price - zipline_price
+            cost_diff = strategy_cost - zipline_cost
+
+            status = "MATCH" if (
+                amount_diff == 0
+                and abs(price_diff) < 1e-6
+                and abs(cost_diff) < 1e-6
+            ) else "MISMATCH"
+
+            print(
+                f"{sid:<14}"
+                f"{strategy_amount:>16,.0f}"
+                f"{zipline_amount:>16,.0f}"
+                f"{amount_diff:>14,.0f}"
+                f"{strategy_price:>16,.3f}"
+                f"{zipline_price:>16,.3f}"
+                f"{price_diff:>14,.3f}"
+                f"{strategy_cost:>16,.3f}"
+                f"{zipline_cost:>16,.3f}"
+                f"{cost_diff:>14,.3f}"
+                f"{status:>12}"
+            )
+
+        print("=" * 150)

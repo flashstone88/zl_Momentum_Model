@@ -54,7 +54,7 @@ class Config:
 
         self.order_timeout = 600
 
-        self.rebalance_interval_days = 2
+        self.rebalance_interval_days = 5
 
         self.bundle = 'stockdl'
 

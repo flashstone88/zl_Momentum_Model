@@ -195,9 +195,12 @@ class StrategyBacktester:
 
         self.appcxt.mom_strategy.build_candidate()
 
-        self.appcxt.trading_engine.generate_trading_targets()
+        self.appcxt.excute_candi_targets.generate_trading_targets()
 
+        # 这 2个函数需要循环执行
+        self.appcxt.excute_candi_targets.generate_candi_targets()
         self.appcxt.trading_engine.execute_orders()
+
 
     def analyze(self, context, perf):
 
@@ -288,7 +291,6 @@ class StrategyBacktester:
 
 
 
-
     def output_progress(self):
 
         today = zipline.api.get_datetime().date()
@@ -304,6 +306,8 @@ class StrategyBacktester:
         print(f"Cumulative Return: {perf_pct:.2%}")
 
         self.appcxt.sPortfolio.output_positions()
+
+        self.appcxt.sPortfolio.output_compare_positions()
 
 
 '''

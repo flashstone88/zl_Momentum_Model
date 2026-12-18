@@ -4,8 +4,6 @@ class sPositions:
 
     def __init__(self, appcxt):
 
-        # super().__init__()  #继承观察模式父类
-
         if appcxt is None:
             raise RuntimeError("appcxt missing")
 
@@ -330,11 +328,6 @@ class sPositions:
         self._updated_at = self.context.blotter.current_dt
 
         if name in self._important_attrs:
-            # print("\n")
-            # print("{:-^60}".format("attribute changed of sPosition"))
-            # print("sid: {}".format(self._sid))
-            # print("field: {}".format(name))
-            # print("old: {} -> update_value: {}".format(old_value, update_value))
 
             self.appcxt.observable.notify_observers(
                 event_type=self.appcxt.event_type.ATTRIBUTE_CHANGED,
