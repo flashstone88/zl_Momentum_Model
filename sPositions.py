@@ -14,8 +14,6 @@ class sPositions:
         self._sid = None # self.appcxt.helper.standardize_sid(sid)
         self._symbol = None #self.appcxt.helper.ex_standardize_sid(symbol)
 
-        self._current_dt_func = None #current_dt_func
-
         self._important_attrs = ["amount"]
 
         self._update_interval = 5.0
@@ -47,10 +45,10 @@ class sPositions:
         self._realized_pnl = 0.0
 
         self._created_at = None
-        self._updated_at = None #self._current_dt_func()
+        self._updated_at = None
         self._closed_at = None
 
-        self._last_update_time = None #self._current_dt_func()
+        self._last_update_time = None
 
 
     @property
@@ -144,58 +142,149 @@ class sPositions:
         return self._realized_pnl + self.unrealized_pnl
 
     @classmethod
-    def from_dict(cls, d, current_dt_func):
+    def from_dict(cls,self, d):
 
-        obj = cls(d.get("sid"), d.get("symbol"), current_dt_func)
+        # obj = cls(d.get("sid"), d.get("symbol"))
+        obj = cls(self)
+
+        obj._sid = d.get("sid")
+        obj._symbol = d.get("symbol")
 
         obj._latest_price = d.get("latest_price", 0.0)
         obj._avg_cost = d.get("avg_cost", 0.0)
+
         obj._commission_ratio = d.get("commission_ratio", 0.0)
         obj._tax_ratio = d.get("tax_ratio", 0.0)
+        obj._transfer_ratio = d.get("transfer_ratio", 0.0)
+
         obj._commission_paid = d.get("commission_paid", 0.0)
         obj._tax_paid = d.get("tax_paid", 0.0)
         obj._transfer_paid = d.get('transfer_paid', 0.0)
+
         obj._capital_used = d.get("capital_used", 0.0)
         obj._name = d.get("name")
+
         obj._amount = d.get("amount", 0.0)
         obj._enable_amount = d.get("enable_amount", 0.0)
         obj._today_amount = d.get("today_amount", 0.0)
+
         obj._dividend_received_amount = d.get("dividend_received_amount", 0.0)
         obj._dividend_cash_received = d.get("dividend_cash_received", 0.0)
+
         obj._init_price = d.get("init_price", 0.0)
         obj._amount_ratio = d.get("amount_ratio", 1.0)
+
         obj._business_type = d.get("business_type", "STOCK")
         obj._strategy_name = d.get("strategy_name")
+
         obj._created_at = d.get("created_at")
-        obj._updated_at = d.get("updated_at", current_dt_func())
+        obj._updated_at = d.get("updated_at", self.context.blotter.current_dt)
         obj._closed_at = d.get("closed_at")
+
         obj._realized_pnl = d.get("realized_pnl", 0.0)
 
         return obj
 
-    @classmethod
-    def create(cls, record, current_dt_func, total_cost):
-        obj = cls(record.sid, record.symbol, current_dt_func)
 
-        avg_cost = total_cost / record.filled
 
-        obj.update_field("name", updated_value=record.name)
-        obj.update_field("strategy_name", updated_value=record.strategy_name)
-        obj.update_field("init_price", updated_value=record.deal_price)
-        obj.update_field("latest_price", updated_value=record.deal_price)
+    def to_dict(self):
+
+        return {
+            "sid": self._sid,
+            "symbol": self._symbol,
+
+            "latest_price": self._latest_price,
+            "avg_cost": self._avg_cost,
+
+            "commission_ratio": self._commission_ratio,
+            "tax_ratio": self._tax_ratio,
+            'transfer_ratio': self._transfer_ratio,
+
+            "commission_paid": self._commission_paid,
+            "tax_paid": self._tax_paid,
+            'transfer_paid': self._transfer_paid,
+
+            "capital_used": self._capital_used,
+            "name": self._name,
+
+            "amount": self._amount,
+            "enable_amount": self._enable_amount,
+            "today_amount": self._today_amount,
+
+            "dividend_received_amount": self._dividend_received_amount,
+            "dividend_cash_received": self._dividend_cash_received,
+
+            "init_price": self._init_price,
+            "amount_ratio": self._amount_ratio,
+
+            "business_type": self._business_type,
+            "strategy_name": self._strategy_name,
+
+            "created_at": self._created_at,
+            "updated_at": self._updated_at,
+            "closed_at": self._closed_at,
+
+            "realized_pnl": self._realized_pnl,
+        }
+
+
+
+    def create(
+            self,
+            sid= None,
+            symbol= None,
+            data_dict= None,
+            deal_value=0.0,
+            commission=0.0,
+            tax=0.0,
+            transfer=0.0):
+
+        obj = self.__class__(self.appcxt)
+
+        if data_dict is None:
+            if sid is None:
+                raise ValueError("sid is required")
+
+            return obj
+
+
+        sid = data_dict['sid']
+        amount = data_dict['amount']
+        price = data_dict['price']
+        dt = data_dict['dt']
+
+        if amount <= 0:
+            raise ValueError(f"Cannot create position with neg-amount={amount}, sid={sid}")
+
+
+        avg_cost = (deal_value + commission + tax + transfer) / amount
+
+        obj.update_field("sid", updated_value=sid)
+        obj.update_field("symbol", updated_value=sid.symbol)
+
+        # obj.update_field("name", updated_value=record.name)
+        obj.update_field("strategy_name", updated_value=self.appcxt.config.strategy_name)
+
+        obj.update_field("init_price", updated_value=price)
+        obj.update_field("latest_price", updated_value=price)
         obj.update_field("avg_cost", updated_value=avg_cost)
-        obj.update_field("commission_ratio", updated_value=record.commission_ratio)
-        obj.update_field("tax_ratio", updated_value=record.tax_ratio)
 
-        obj.update_field("commission_paid", increased_value=abs(record.commission_paid), increment=True)
-        obj.update_field("tax_paid", increased_value=abs(record.tax_paid), increment=True)
+        obj.update_field("commission_ratio", updated_value=self.appcxt.config.commission_ratio)
+        obj.update_field("tax_ratio", updated_value=self.appcxt.config.tax_ratio)
+        obj.update_field("transfer_ratio", updated_value=self.appcxt.config.transfer_ratio)
+        obj.update_field("commission_paid", increased_value=commission, increment=True)
+        obj.update_field("tax_paid", increased_value=tax, increment=True)
+        obj.update_field("transfer_paid", increased_value=transfer, increment=True)
 
-        obj.update_field("capital_used", increased_value=total_cost, increment=True)
-        obj.update_field("amount", increased_value=record.filled, increment=True)
-        obj.update_field("today_amount", increased_value=record.filled, increment=True)
-        obj.update_field("created_at", updated_value=record.deal_time)
+        obj.update_field("capital_used", increased_value=(deal_value + commission + tax + transfer), increment=True)
+        obj.update_field("amount", increased_value=amount, increment=True)
+        obj.update_field("today_amount", increased_value=0, increment=True)
+        obj.update_field("created_at", updated_value=dt)
 
         return obj
+
+
+
 
     def update_field(self, name, updated_value=None, increased_value=None, increment=False):
 
@@ -229,7 +318,7 @@ class sPositions:
 
         if name == "realized_pnl":
             self.appcxt.observable.notify_observers(
-                event_type=EventType.POSITION_REALIZED_PNL_CHANGED,
+                event_type=self.appcxt.event_type.POSITION_REALIZED_PNL_CHANGED,
                 data_dict={
                     "sid": self._sid,
                     "old_realized_pnl": old_value,
@@ -238,7 +327,7 @@ class sPositions:
                 }
             )
 
-        self._updated_at = self._current_dt_func()
+        self._updated_at = self.context.blotter.current_dt
 
         if name in self._important_attrs:
             # print("\n")
@@ -248,7 +337,7 @@ class sPositions:
             # print("old: {} -> update_value: {}".format(old_value, update_value))
 
             self.appcxt.observable.notify_observers(
-                event_type=EventType.ATTRIBUTE_CHANGED,
+                event_type=self.appcxt.event_type.ATTRIBUTE_CHANGED,
                 data_dict={
                     "sid": self._sid,
                     "attr": name,
@@ -277,7 +366,7 @@ class sPositions:
         self.update_field("avg_cost", updated_value=0)
         # self.update_field("realized_pnl", 0)
 
-        self.update_field("closed_at", updated_value=self._current_dt_func())
+        self.update_field("closed_at", updated_value=self.context.blotter.current_dt)
 
         print("")
         print(
@@ -285,7 +374,7 @@ class sPositions:
         print("")
 
         self.appcxt.observable.notify_observers(
-            event_type=EventType.POSITION_CLOSED,
+            event_type=self.appcxt.event_type.POSITION_CLOSED,
             data_dict={
                 "sid": self._sid,
                 "amount": self._amount,
@@ -307,45 +396,4 @@ class sPositions:
     # ==================================================
     # serialization of sPositions
     # ==================================================
-
-    def to_dict(self):
-
-        return {
-            "sid": self._sid,
-            "symbol": self._symbol,
-            "latest_price": self._latest_price,
-            "avg_cost": self._avg_cost,
-
-            "commission_ratio": self._commission_ratio,
-            "tax_ratio": self._tax_ratio,
-            'transfer_ratio': self._transfer_ratio,
-
-            "commission_paid": self._commission_paid,
-            "tax_paid": self._tax_paid,
-            'transfer_paid': self._transfer_paid,
-
-            "capital_used": self._capital_used,
-
-            "name": self._name,
-
-            "amount": self._amount,
-            "enable_amount": self._enable_amount,
-            "today_amount": self._today_amount,
-
-            "dividend_received_amount": self._dividend_received_amount,
-            "dividend_cash_received": self._dividend_cash_received,
-
-            "init_price": self._init_price,
-
-            "amount_ratio": self._amount_ratio,
-
-            "business_type": self._business_type,
-            "strategy_name": self._strategy_name,
-
-            "created_at": self._created_at,
-            "updated_at": self._updated_at,
-            "closed_at": self._closed_at,
-
-            "realized_pnl": self._realized_pnl,
-        }
 

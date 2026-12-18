@@ -25,19 +25,21 @@ class Config:
 
         self.config_path = Path(r"D:\strategygo\shared_infra\future_shared_infra\tq\config.json")
 
-        self.initial_capital = 1000000
+        self.initial_capital = 600000
 
         self.momentum_window = 6
         self.minimum_momentum = 40
         self.candidate_size = 50
-        self.portfolio_size = 4
+        self.portfolio_size = 6
         self.vola_window = self.momentum_window -1
 
         self.emafast = 3
         self.emaslow = 6
 
         self.enable_commission = True
-        self.commission_pct = 0.001
+        self.commission_ratio = 0.001
+        self.tax_ratio = 0.001
+        self.transfer_ratio = 0.001
 
         self.enable_slippage = True
         self.slippage_volume_limit = 0.25
@@ -47,10 +49,12 @@ class Config:
         # self.start_dt = date(2026, 9,1)
         # self.end_dt   = date(2026, 9,14)
 
-        self.start_dt = pd.Timestamp(2025, 1, 1)
-        self.end_dt = pd.Timestamp(2025, 1, 31)
+        self.start_dt = pd.Timestamp(2025, 3, 1)
+        self.end_dt = pd.Timestamp(2025, 3, 31)
 
-        self.rebalance_interval_days = 5
+        self.order_timeout = 600
+
+        self.rebalance_interval_days = 2
 
         self.bundle = 'stockdl'
 

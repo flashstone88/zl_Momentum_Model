@@ -14,6 +14,7 @@ from zipline.finance.slippage import VolumeShareSlippage, FixedSlippage
 
 from zipline.api import set_commission,set_slippage,schedule_function, date_rules,time_rules
 
+from sPortfolio import sPortfolio
 
 
 class StrategyBacktester:
@@ -56,7 +57,7 @@ class StrategyBacktester:
 
         # Set commission and slippage.
         if self.appcxt.config.enable_commission:
-            comm_model = PerDollar(cost=self.appcxt.config.commission_pct)
+            comm_model = PerDollar(cost=self.appcxt.config.commission_ratio)
         else:
             comm_model = PerDollar(cost=0.0)
 
@@ -82,7 +83,7 @@ class StrategyBacktester:
             time_rule=time_rules.market_open()
         )
 
-
+        
         schedule_function(
             func=self.after_trading_end,
             date_rule = date_rules.every_day()
@@ -110,7 +111,7 @@ class StrategyBacktester:
         # print(f"metrics_tracker type: {type(context.metrics_tracker)}")
         # print(f"metrics_tracker attrs: {context.metrics_tracker.__dict__.keys()}")
 
-        self._on_price_changes(data)
+        self.on_price_changes(data)
 
         is_balance_day = self.appcxt.trade_day_scheduler.check_rebalance_day()
 
@@ -121,6 +122,7 @@ class StrategyBacktester:
 
 
     def after_trading_end(self, context, data):
+
         pass
 
 
@@ -186,6 +188,9 @@ class StrategyBacktester:
         self.context = context
         self.data = data
 
+        # 正常这个要放在盘后（zipline日线模拟盘后无法捕捉，暂时放在再平衡前清洗重置持仓数据）
+        self.appcxt.sPortfolio.clean_reset_position()
+
         self.output_progress()
 
         self.appcxt.mom_strategy.build_candidate()
@@ -220,7 +225,7 @@ class StrategyBacktester:
         print(f"Max Drawdown: {maxdd:.2%}")
 
 
-    def _on_price_changes(self, data):
+    def on_price_changes(self, data):
 
         for position in self.appcxt.sPortfolio.active_positions:
 
@@ -297,6 +302,8 @@ class StrategyBacktester:
         print(f"Initial Portfolio Value: {initial_value:,.2f}")
         print(f"Current Portfolio Value: {current_value:,.2f}")
         print(f"Cumulative Return: {perf_pct:.2%}")
+
+        self.appcxt.sPortfolio.output_positions()
 
 
 '''

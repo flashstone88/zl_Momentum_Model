@@ -41,7 +41,6 @@ class AppContext:
 
         self.observable.add_observer(self.sPortfolio.on_price_updated)
         self.observable.add_observer(self.sTrade.on_trade_executed)
-        self.observable.add_observer(self.sPositions.on_trade_executed)
         self.observable.add_observer(self.sPortfolio.on_trade_executed)
 
 

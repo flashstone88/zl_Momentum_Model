@@ -2,6 +2,8 @@ import pandas as pd
 import numpy as np
 import copy
 
+from pprint import pprint
+
 from zipline.api import order, order_target_percent, get_order,get_open_orders,cancel_order
 
 # 实现的是一个典型的动量选股 + 反向波动率配置权重 + 定期调仓策略。
@@ -60,7 +62,10 @@ class TradingEngine:
 
         print("")
         print(f"[Trading Engine - execute orders]")
-        print(f"execute_targets: {execute_targets}")
+
+        print("\nexecute_targets:")
+        pprint(execute_targets, sort_dicts=False)
+
 
         for sid, target_amount in execute_targets.items():
 
@@ -103,7 +108,7 @@ class TradingEngine:
         open_amount, filled, _ = self._get_pending_volume(sid)
 
         if open_amount != 0:
-            norm_sid = self.appcxt.helper.normalize_sid(sid)
+            norm_sid = self.appcxt.helper.standardize_sid(sid)
 
             pending_orders_per_sid = {
                 order_id: info
@@ -118,7 +123,7 @@ class TradingEngine:
             for order_id, info in pending_orders_per_sid.items():
                 elapsed = (current_dt - info["create_time"]).total_seconds()
 
-                if elapsed <= self.context.config.order_timeout:
+                if elapsed <= self.appcxt.config.order_timeout:
 
                     print(f"Pending order: sid={sid}, order_id={order_id},elapsed={elapsed:.1f}s "
                           f"open amount={open_amount}, filled={filled},order amount={order_amount}")
@@ -145,8 +150,11 @@ class TradingEngine:
             available_cash = self.context.portfolio.cash
 
             if required_cash > available_cash:
-                print(f"Insufficient cash: sid={sid}, order_amount={order_amount}, "
-                      f"available_cash={available_cash:.2f}, required_cash={required_cash:.2f}")
+                # print(f"Insufficient cash: sid={sid}, order_amount={order_amount}, "
+                #       f"available_cash={available_cash:.2f}, required_cash={required_cash:.2f}")
+
+                raise ValueError(f"Insufficient cash: sid={sid}, order_amount={order_amount}, "
+                                 f"available_cash={available_cash:.2f}, required_cash={required_cash:.2f}")
                 return
 
         # 5. Submit order
@@ -176,7 +184,7 @@ class TradingEngine:
             del self.failed_orders[sid]
 
         print(f"Order submitted: sid={sid}, order_id={order_id}, "
-              f"target amount={target_amount}, order_amount={order_amount}, current price={current_price:.2f}")
+              f"target amount={target_amount}, order_amount={order_amount}, current price={current_price:.2f}\n")
 
 
     def _get_pending_volume(self, sid):
@@ -229,16 +237,16 @@ class TradingEngine:
 
         current_dt = self.context.blotter.current_dt
 
-        print(f"\n[Trading Engine - generate targets] current_dt: {current_dt}")
+        print(f"\n[Trading Engine - generate targets] current_dt: {current_dt}\n")
 
         portfolio_value = self.context.portfolio.portfolio_value
         portfolio_size = self.appcxt.config.portfolio_size
 
         target_weight = 1 / portfolio_size
-        target_value = portfolio_value * target_weight
+        target_value = portfolio_value * target_weight/2  # 永远半仓，保留cash
 
         print(f"portfolio_value: {portfolio_value:.2f}, target_weight: {target_weight:.4f}, "
-                 f"target_value: {target_value:.2f}")
+                 f"target_value: {target_value:.2f}\n")
 
         if self.ranking_table is None or self.ranking_table.empty:
 
@@ -270,7 +278,10 @@ class TradingEngine:
 
         self.candi_targets = candi_targets
 
-        print(f"candi_targets: {self.candi_targets}")
+
+        print("\ncandi_targets:")
+        pprint(self.candi_targets, sort_dicts=False)
+
 
         return candi_targets
     

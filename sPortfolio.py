@@ -1,3 +1,4 @@
+from pprint import pprint
 
 from zipline.api import order, order_target_percent, get_order,get_open_orders,cancel_order
 
@@ -5,24 +6,12 @@ class sPortfolio:
 
     def __init__(self, appcxt):
 
-        # super().__init__()  # 继承观察模式父类
-
         if appcxt is None:
             raise RuntimeError("appcxt missing")
 
         self._appcxt = appcxt
 
-        print("")
-        print("Initializing s Portfolio...")
-
-        # self._config = config
-        # self._strategy_name = config.strategy_name
-        # self._initial_capital = config.initial_capital
-        # self._file_name = config.filename
-        # self._file_path = config.file_path_base
-        # self._start_date = config.start_date
-        # if not self._start_date:
-        #     self._start_date = get_trading_day()
+        print(f"\nInitializing s Portfolio...")
 
         self._positions = {}
         self._start_positions = {}
@@ -107,6 +96,49 @@ class sPortfolio:
     def active_positions(self):
         return [self._positions[sid] for sid in self._positions.keys() if abs(self._positions[sid].amount) > 1e-6]
 
+
+
+    def on_trade_executed(self, event_type, data_dict):
+
+        if event_type != self.appcxt.event_type.TRADE_EXECUTED:
+            return
+
+        if not data_dict:
+            return
+
+        sid = data_dict['sid']
+        print("")
+        print("[sPortfolio] Received TRADE_EXECUTED event")
+
+        print(f"sid: {data_dict['sid']}")
+        print(f"amount: {data_dict['amount']}")
+        print(f"price: {data_dict['price']}")
+        print(f"dt: {data_dict['dt']}")
+        print(f"order_id: {data_dict['order_id']}")
+        print(f"commission: {data_dict['commission']}")
+
+
+
+        self.update_positions(data_dict)
+
+
+
+    def on_price_updated(self, event_type,data_dict):
+
+        if event_type != self.appcxt.event_type.PRICE_UPDATED:
+            return
+
+        sid = data_dict["sid"]
+        new_price = data_dict["new_price"]
+
+        position = self._positions.get(sid)
+
+        if not position:
+            return
+
+        position.update_field("latest_price", updated_value=new_price)
+
+
     def init_start_positions(self):
 
         if self._start_positions is not None:
@@ -130,31 +162,174 @@ class sPortfolio:
 
     def reset_start_positions(self):
         self._start_positions = None
+
     def reset_start_cash(self):
         self._start_cash = None
-
-
-    def on_price_updated(self, event_type,price_dict):
-
-        if event_type != EventType.PRICE_UPDATED:
-            return
-
-        sid = price_dict["sid"]
-        new_price = price_dict["price"]
-
-        position = self._positions.get(sid)
-
-        if position is None:
-            return
-
-        position.update_field("latest_price", updated_value=new_price)
-
 
     def init_cash(self, value):
         self._cash = float(value)
 
     def update_cash(self, amount):
         self._cash += float(amount)
+
+
+    def update_positions(self, data_dict):
+
+
+        sid = data_dict['sid']
+        # amount = data_dict['amount']
+        # price = data_dict['price']
+        # dt = data_dict['dt']
+        # order_id = data_dict['order_id']
+        # commission = data_dict['commission']
+
+        if sid not in self._positions:
+            self._open_sid_position(data_dict)
+            return
+
+        pos = self._positions[sid]
+
+        self._update_sid_position(pos, data_dict)
+
+
+
+
+    def _open_sid_position(self, data_dict):
+
+        deal_value,commission,tax,transfer = self._calc_trade_cost(data_dict)
+
+        fees = commission + tax + transfer
+        trade_cost = deal_value + fees
+
+        sid = data_dict['sid']
+
+        print(f"[open new pos] self._cash before update: {self._cash:.2f}, total_cost={trade_cost:.2f}")
+
+        self.update_cash(-trade_cost)
+
+        print(f"[open new pos] self_cash after update: {self._cash:.2f}")
+
+        pos = self.appcxt.sPositions.create(
+            data_dict=data_dict,
+            deal_value=deal_value,
+            commission=commission,
+            tax=tax,
+            transfer=transfer,
+        )
+
+        print(f"\n[open new pos] pos is going to be created for: {sid}:")
+        pprint(pos.to_dict(), sort_dicts=False)
+
+        self._positions[sid] = pos
+
+
+
+    def _update_sid_position(self, pos, data_dict):
+
+
+        deal_value,commission,tax,transfer = self._calc_trade_cost(data_dict)
+
+        fees = commission + tax + transfer
+        trade_cost = deal_value + fees
+
+        add_commission_paid = commission
+        add_tax_paid = tax
+        add_transfer_paid = transfer
+
+        prev_amount = pos.amount
+        prev_capital_used = pos.capital_used
+        add_amount = data_dict['amount']
+
+        add_capital_used = trade_cost
+        add_enable_amount = 0
+        realized_pnl = 0
+
+        if add_amount < 0:
+
+            if abs(add_amount) > abs(pos.enable_amount):
+                raise ValueError(f"Insufficient position: filled={add_amount}, "
+                                 f"enable_amount={pos.enable_amount}, amount={pos.amount}, sid={pos.sid}")
+
+            cost_released = pos.avg_cost * abs(add_amount)
+            add_capital_used = -cost_released
+            add_enable_amount = add_amount
+            realized_pnl = (data_dict['price'] - pos.avg_cost) * abs(add_amount) - fees
+
+            print(f'[update position] realized_pnl: {realized_pnl:.2f}')
+
+
+        new_amount = prev_amount + add_amount
+
+        if new_amount > 0:
+            if add_amount > 0:
+                new_avg_cost = (prev_capital_used + trade_cost) / new_amount
+            else:
+                new_avg_cost = pos.avg_cost
+        else:
+            new_avg_cost = 0.0
+
+
+
+        add_today_amount = add_amount
+
+
+        print(f"[update position] amount: {prev_amount} -> {new_amount}, new_avg_cost: {new_avg_cost:.6f}, "
+                 f"capital_used updated: {prev_capital_used + add_capital_used:.2f}")
+
+        print(f"[update position] self. _cash before update: {self._cash:.2f}")
+
+        cash_change = -trade_cost #deal_value + add_commission_paid + add_tax_paid + add_transfer_paid
+
+        print(f"[update position] cash deduction details: deal_value={deal_value:.2f}, "
+                 f"add_commission_paid={add_commission_paid:.2f}, add_tax_paid={add_tax_paid:.2f}, "
+                 f"add_transfer_paid={add_transfer_paid:.2f},cash change={cash_change:.2f}")
+
+        self.update_cash(cash_change) # 这里不再区分买卖，以实际计算数值的正负更新cash
+
+        print(f"[update position] self._  cash after update: {self._cash:.2f}")
+
+        # pos.update_field("latest_price", updated_value=data_dict['price'])
+        pos.update_field("avg_cost", updated_value=new_avg_cost)
+        pos.update_field("commission_paid", increased_value=add_commission_paid, increment=True)
+        pos.update_field("tax_paid", increased_value=add_tax_paid, increment=True)
+        pos.update_field("transfer_paid", increased_value=add_transfer_paid, increment=True)
+        pos.update_field("capital_used", increased_value=add_capital_used, increment=True)
+        pos.update_field("amount", increased_value=add_amount, increment=True)
+        pos.update_field("today_amount", increased_value=add_today_amount, increment=True)
+        pos.update_field("enable_amount", increased_value=add_enable_amount, increment=True)
+        pos.update_field("realized_pnl", increased_value=realized_pnl, increment=True)
+
+        # execute trade  (类成员函数)
+
+
+
+    def _calc_trade_cost(self, data_dict):
+
+        sid = data_dict['sid']
+        amount = data_dict['amount']
+        price = data_dict['price']
+        dt = data_dict['dt']
+        order_id = data_dict['order_id']
+
+        commission = data_dict['commission']
+        # tax = data_dict.get('tax')
+        # transfer = data_dict.get('transfer')
+
+        if commission is None:
+            commission = 0.0
+
+        deal_value = price * amount  #如何amount负数表示卖出，成交金额也是负数
+
+        commission = abs(commission)
+
+        tax = commission
+        transfer = commission
+
+        # fees = commission + tax + transfer
+        # trade_cost = deal_value + fees
+
+        return deal_value,commission,tax,transfer
+
 
     def close_positions(self, sids=None):
         """
@@ -203,6 +378,7 @@ class sPortfolio:
         print(f"\n------- CLOSE POSITIONS END ------\n")
 
 
+
     def clean_reset_position(self):  # """带风控参数的增强版，重置所有持仓状态"""
 
         threshold = 0.001  # 考虑浮点精度误差的容忍阈值
@@ -224,7 +400,7 @@ class sPortfolio:
             assert pos.enable_amount == pos.amount, "enable_amount mismatch for {}".format(pos.sid)
             assert pos.today_amount == 0, "today_amount not reset for {}".format(pos.sid)
 
-        print("CLEAN RESET COMPLETED")
+        print(f"{self.context.blotter.current_dt}, Clean & Reset Done")
 
         # print('')
         # print('output positions for checking before Cleaning & Reset')
@@ -344,7 +520,7 @@ class sPortfolio:
 
         setattr(self, internal_name, value)
 
-        self._updated_at = self._current_dt_func()
+        self._updated_at = self.appcxt.context.current_dt()
 
         if notify and name in self._important_attrs:
 
@@ -352,8 +528,8 @@ class sPortfolio:
             print(f"field: {name}")
             print(f"old value: {old_value} -> new value: {value}")
 
-            self.notify_observers(
-                event_type=EventType.ATTRIBUTE_CHANGED,
+            self.appcxt.observable.notify_observers(
+                event_type=self.appcxt.event_type.ATTRIBUTE_CHANGED,
                 data_dict={
                     "attr": name,
                     "old value": old_value,
@@ -366,23 +542,24 @@ class sPortfolio:
 
         return {
             "_version": 1,
-            "strategy_name": self._strategy_name,
-            "initial_capital": self._initial_capital,
+            "strategy_name": self.appcxt.config.strategy_name,
+            "initial_capital": self.appcxt.config.initial_capital,
             "cash": self._cash,
             "realized_pnl": self._realized_pnl,
             "positions_value": self.positions_value,
             "portfolio_value": self.portfolio_value,
             "capital_used": self.capital_used,
             "pnl": self.pnl,
-            "start_date": self._start_date,
-            "_file_name": self._file_name,
-            "_file_path": str(self._file_path),
+            "start_date": self.appcxt.config.start_date,
+            "_file_name": self.appcxt.config.file_name,
+            "_file_path": str(self.appcxt.config.file_path),
             "positions": {sid: p.to_dict() for sid, p in self._positions.items()},
             'start_positions': self._start_positions,
         }
 
     def get_sportfolio(self):
         return self.to_dict()
+
 
     def load_dict(self, d):
 
@@ -403,7 +580,7 @@ class sPortfolio:
         self._positions = {}
         positions_data = d.get("positions", {})
         for sid, pos_dict in positions_data.items():
-            self._positions[sid] = sPosition.from_dict(pos_dict, self._current_dt_func)
+            self._positions[sid] = self.appcxt.sPositions.from_dict(pos_dict)
 
         self._start_positions = d.get('start_positions')
 
@@ -421,19 +598,19 @@ class sPortfolio:
             total_capital_used += avg_cost * amount
 
 
-        cash = self._initial_capital + self._realized_pnl - total_capital_used
+        cash = self.appcxt.config.initial_capital + self._realized_pnl - total_capital_used
         self.init_cash(cash)
-
 
         print("\n")
         print("updated portfolio data:")
-        print("cash: {}".format(self._cash))
-        print("positions value: {}".format(self.positions_value))
-        print("pnl: {}".format(self.pnl))
-        print("portfolio value: {}".format(self.portfolio_value))
-        print("returns: {}".format(self.returns))
-        print("initial capital: {}".format(self._initial_capital))
-        print("strategy_name: {}".format(self.config.strategy_name))
+        print(f"cash: {self._cash}")
+        print(f"positions value: {self.positions_value}")
+        print(f"pnl: {self.pnl}")
+        print(f"portfolio value: {self.portfolio_value}")
+        print(f"returns: {self.returns}")
+        print(f"initial capital: {self.appcxt.config.initial_capital}")
+        print(f"strategy_name: {self.appcxt.config.strategy_name}")
+
 
     def restore_from_backup(self, context):
 
@@ -455,7 +632,7 @@ class sPortfolio:
 
     def custom_pf_built(self, all_positions_raw, custom_initial_built_list):
 
-        current_dt = self._current_dt_func()
+        current_dt = self.context.blotter.current_dt
         # mPortfolio=context.pf
 
         if not all_positions_raw:
@@ -465,7 +642,7 @@ class sPortfolio:
 
         # 将 all_positions 的键转成统一的 ".SS"/".SZ" 格式
         all_positions = {
-            standardize_sid(sid): pos
+            self.appcxt.helper.standardize_sid(sid): pos
             for sid, pos in all_positions_raw.items()
         }
 
@@ -477,7 +654,7 @@ class sPortfolio:
 
         # 标准化 custom_initial_built_list
         normalized_built_list = {
-            normalize_sid(sid): info
+            self.appcxt.helper.standardize_sid(sid): info
             for sid, info in custom_initial_built_list.items()
         }
 
@@ -520,13 +697,13 @@ class sPortfolio:
                     ratio = 1.0
 
             # 创建或获取 position 对象
+
             mpos = self._positions.get(sid)
 
             if mpos is None:
-                mpos = sPosition(
+                mpos = self.appcxt.sPositions(
                     sid=sid,
-                    symbol=ex_standardize_sid(sid),
-                    current_dt_func=self._current_dt_func,
+                    symbol=self.appcxt.helper.ex_standardize_sid(sid),
                 )
 
                 self._positions[sid] = mpos
@@ -596,6 +773,12 @@ class sPortfolio:
         self._restore_cash()
 
     def output_positions(self):
+
+        print(f"Total positions: {len(self._positions)}")
+        print(f"Active positions: {len(self.active_positions)}")
+
+        for sid, pos in self._positions.items():
+            print(f"sid: {sid}, amount: {pos.amount}")
 
         if not self.active_positions:
             print("No active positions available.")
