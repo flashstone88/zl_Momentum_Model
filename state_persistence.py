@@ -1,13 +1,32 @@
-# -------------------------------------------
-# class State Persistence -------Start-------
-# -------------------------------------------
+import pandas as pd
+import numpy as np
+from typing import Dict, Tuple, Optional
+
+import pickle
+from pathlib import Path
+import json
+import hashlib
+
+import time
+from datetime import datetime, date,timedelta, time as dt_time
+
+from functools import partial
+from pprint import pformat
+
+import builtins
+import math
+from zipline.api import order, order_target_percent, get_order
 
 class StatePersistence:
 
-    def __init__(self, context):
+    def __init__(self, appcxt):
 
-        self._context = context
+        if appcxt is None:
+            raise RuntimeError("appcxt missing")
 
+        self._appcxt = appcxt
+
+        
         self._last_save_hash = None
 
         self._save_output_changed_fields = set()
@@ -29,13 +48,19 @@ class StatePersistence:
             "all_trades": None,
         }
 
-    @property
-    def context(self):
-        return self._context
 
     @property
-    def config(self):
-        return self._context.config
+    def appcxt(self):
+        return self._appcxt
+
+    @property
+    def context(self):
+        return self.appcxt.strategy_backtester.context
+
+    @property
+    def data(self):
+        return self.appcxt.strategy_backtester.data
+    
 
     @property
     def trade_date_record(self):
@@ -63,21 +88,22 @@ class StatePersistence:
 
     def save_state_to_file(self):
 
-        base_path = Path(self.config.file_path_base)
-        file_path = base_path / self.config.filename_for_final_state
+        base_path = Path(self.appcxt.config.file_path_base)
+        file_path = base_path / self.appcxt.config.filename_for_final_state
         tmp_file = file_path.with_suffix(".tmp")
 
         # ==================================================
         # get latest state
         # ==================================================
 
-        trade_date_record = self.context.pf.scheduler.get_trade_date_record()
+        trade_date_record = self.appcxt.trade_day_scheduler.get_trade_date_record()
 
-        ind_drawdown_record, ind_peak_records = (self.context.pf.ind_drawdown_manager.get_ind_drawdown_r_peak_records())
+        # ind_drawdown_record, ind_peak_records = (self.context.pf.ind_drawdown_manager.get_ind_drawdown_r_peak_records())
+        ind_drawdown_record ={}
+        ind_peak_records = {}
+        limit_down_record = {} #self.context.pf.limit_manager.get_limit_down_record()
 
-        limit_down_record = self.context.pf.limit_manager.get_limit_down_record()
-
-        sportfolio = self.context.pf.get_sportfolio()
+        sportfolio = self.appcxt.sPortfolio.get_sportfolio()
 
         # ==================================================
         # per-field hash
@@ -90,7 +116,7 @@ class StatePersistence:
             "ind_peak_records": self._safe_hash(ind_peak_records),
             "limit_down_record": self._safe_hash(limit_down_record),
             "sportfolio": self._safe_hash(sportfolio),
-            "all_trades": self._safe_hash(all_trades),
+            "all_trades": self._safe_hash(self.all_trades),
         }
 
         changed = False
@@ -120,12 +146,12 @@ class StatePersistence:
                 self._sportfolio = sportfolio
 
             elif k == "all_trades":
-                self._all_trades = all_trades
+                self._all_trades = self.all_trades
 
             self._last_hashes[k] = current_hashes[k]
 
         if not changed:
-            # log.info("[save_state_to_file] state unchanged, skip save.")
+            # print("[save_state_to_file] state unchanged, skip save.")
             return
 
         self._save_output_changed_fields.update(changed_fields)
@@ -162,7 +188,7 @@ class StatePersistence:
         if self._last_save_output_time is None or (
                 current_dt - self._last_save_output_time >= timedelta(minutes=15)):
             changed_text = ",".join(sorted(self._save_output_changed_fields))
-            log.info("[save_state_to_file] state saved. changed={}".format(changed_text))
+            print("[save_state_to_file] state saved. changed={}".format(changed_text))
             self._save_output_changed_fields.clear()
             self._last_save_output_time = current_dt
 
@@ -174,49 +200,47 @@ class StatePersistence:
 
         return md5_value
 
+
     def load_state_from_file(self):
 
-        base_path = Path(self.config.file_path_base)
-        file_path = base_path / self.config.filename_for_final_state
+        base_path = Path(self.appcxt.config.file_path_base)
+        file_path = base_path / self.appcxt.config.filename_for_final_state
 
         if not file_path.exists():
-            return None
+            print(f"[load_state_from_file] state file not found: {file_path}")
+            return {}
 
         if file_path.stat().st_size == 0:
-            return None
+            print(f"[load_state_from_file] state file is empty: {file_path}")
+            return {}
 
         try:
 
             with open(file_path, "rb") as f:
-
                 state = pickle.load(f)
 
-                if not isinstance(state, dict) or not state:
-                    log.info("load_state failed: invalid or empty state.")
-                    return None
+            if not isinstance(state, dict):
+                raise TypeError(f"Invalid state file format: {file_path}")
 
-                self._trade_date_record = state.get("trade_date_record")
-                self._ind_drawdown_record = state.get("ind_drawdown_record")
-                self._ind_peak_records = state.get("ind_peak_records")
-                self._limit_down_record = state.get("limit_down_record")
-                self._sportfolio = state.get("sportfolio")
-                self._all_trades = state.get("all_trades")
+            self._trade_date_record = state.get("trade_date_record")
+            self._ind_drawdown_record = state.get("ind_drawdown_record")
+            self._ind_peak_records = state.get("ind_peak_records")
+            self._limit_down_record = state.get("limit_down_record")
+            self._sportfolio = state.get("sportfolio")
+            self._all_trades = state.get("all_trades")
 
-                self._last_hashes["trade_date_record"] = self._safe_hash(self._trade_date_record)
-                self._last_hashes["ind_drawdown_record"] = self._safe_hash(self._ind_drawdown_record)
-                self._last_hashes["ind_peak_records"] = self._safe_hash(self._ind_peak_records)
-                self._last_hashes["limit_down_record"] = self._safe_hash(self._limit_down_record)
-                self._last_hashes["sportfolio"] = self._safe_hash(self._sportfolio)
-                self._last_hashes["all_trades"] = self._safe_hash(self._all_trades)
+            self._last_hashes["trade_date_record"] = self._safe_hash(self._trade_date_record)
+            self._last_hashes["ind_drawdown_record"] = self._safe_hash(self._ind_drawdown_record)
+            self._last_hashes["ind_peak_records"] = self._safe_hash(self._ind_peak_records)
+            self._last_hashes["limit_down_record"] = self._safe_hash(self._limit_down_record)
+            self._last_hashes["sportfolio"] = self._safe_hash(self._sportfolio)
+            self._last_hashes["all_trades"] = self._safe_hash(self._all_trades)
 
+            print(f"[load_state_from_file] state loaded: {file_path}")
 
+            return state
 
         except Exception as e:
-            log.info("load_state failed: {}".format(e))
+            print(f"load_state failed: {e}")
             return None
 
-        return state
-
-# -------------------------------------------
-# class State Persistence --------End--------
-# -------------------------------------------

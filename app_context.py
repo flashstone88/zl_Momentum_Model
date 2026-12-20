@@ -14,6 +14,9 @@ from observable import Observable
 from event_type import EventType
 
 from trading_engine import TradingEngine
+from excute_candi_targets import ExcuteCandiTargets
+
+from state_persistence import StatePersistence
 from helper import Helper
 
 
@@ -34,6 +37,9 @@ class AppContext:
         self.sTrade =None
 
         self.trading_engine = None
+        self.excute_candi_targets = None
+
+        self.state_persistence = None
         self.helper = None
 
 
@@ -56,6 +62,9 @@ class AppContext:
         self.sTrade = sTrade(self)
 
         self.trading_engine = TradingEngine(self)
+        self.excute_candi_targets = ExcuteCandiTargets(self)
+
+        self.state_persistence = StatePersistence(self)
         self.helper = Helper(self)
 
 

@@ -11,10 +11,7 @@ from zipline.utils.calendar_utils import get_calendar
 from zipline.finance.commission import PerDollar
 from zipline.finance.slippage import VolumeShareSlippage, FixedSlippage
 
-
 from zipline.api import set_commission,set_slippage,schedule_function, date_rules,time_rules
-
-from sPortfolio import sPortfolio
 
 
 class StrategyBacktester:
@@ -30,12 +27,10 @@ class StrategyBacktester:
 
         self.context = None
         self.data = None
-
         self.perf = None
 
         self._last_market_prices = {}
         self._published_transactions = set()
-
 
 
     @property
@@ -52,6 +47,8 @@ class StrategyBacktester:
     def initialize(self, context):
 
         self.context = context
+
+        self.context.transaction_callback = self.on_transactions
 
         self._schedule_initialized = False
 
@@ -71,6 +68,9 @@ class StrategyBacktester:
         else:
             slippage_model = FixedSlippage(spread=0.0)
 
+
+        slippage_model.data_frequency = "daily"
+
         set_slippage(slippage_model)
 
         # Used only for progress output.
@@ -82,15 +82,7 @@ class StrategyBacktester:
             date_rule=date_rules.month_start(),
             time_rule=time_rules.market_open()
         )
-
-        
-        schedule_function(
-            func=self.after_trading_end,
-            date_rule = date_rules.every_day()
-        )
         '''
-
-
 
     def before_trading_start(self,context, data):
 
@@ -101,29 +93,31 @@ class StrategyBacktester:
             self.appcxt.trade_day_scheduler.init_schedule()
             self._schedule_initialized = True
 
+        '''
+        is_balance_day = self.appcxt.trade_day_scheduler.check_rebalance_day()
+        print(f"is_balance_day: {is_balance_day}")
 
+        if is_balance_day:
+            self.appcxt.mom_strategy.build_candidate()
+            self.appcxt.excute_candi_targets.generate_trading_targets()
+        '''
+
+        self.appcxt.mom_strategy.build_candidate()
+        self.appcxt.excute_candi_targets.generate_trading_targets()
+        self.appcxt.excute_candi_targets.generate_excute_targets()
 
     def handle_data(self,context, data):
 
-        # print(f"context type: {type(context)}")
-        # print(f"context attrs: {context.__dict__.keys()}")
-        #
-        # print(f"metrics_tracker type: {type(context.metrics_tracker)}")
-        # print(f"metrics_tracker attrs: {context.metrics_tracker.__dict__.keys()}")
-
         self.on_price_changes(data)
 
-        is_balance_day = self.appcxt.trade_day_scheduler.check_rebalance_day()
+        self.appcxt.trading_engine.execute_orders()
 
-        if is_balance_day:
-            self.rebalance(context, data)
-
-        self.get_transactions()
 
 
     def after_trading_end(self, context, data):
 
-        pass
+        self.appcxt.sPortfolio.clean_reset_position()
+        self.output_progress()
 
 
 
@@ -136,6 +130,7 @@ class StrategyBacktester:
 
             initialize=self.initialize,
             before_trading_start=self.before_trading_start,
+            after_trading_end=self.after_trading_end,
             handle_data=self.handle_data,
             analyze=self.analyze,
 
@@ -182,14 +177,11 @@ class StrategyBacktester:
         return self.perf
 
 
-               
+
     def rebalance(self,context, data):
 
         self.context = context
         self.data = data
-
-        # 正常这个要放在盘后（zipline日线模拟盘后无法捕捉，暂时放在再平衡前清洗重置持仓数据）
-        self.appcxt.sPortfolio.clean_reset_position()
 
         self.output_progress()
 
@@ -198,11 +190,15 @@ class StrategyBacktester:
         self.appcxt.excute_candi_targets.generate_trading_targets()
 
         # 这 2个函数需要循环执行
-        self.appcxt.excute_candi_targets.generate_candi_targets()
+        self.appcxt.excute_candi_targets.generate_excute_targets()
         self.appcxt.trading_engine.execute_orders()
 
 
     def analyze(self, context, perf):
+
+
+        print(f"perf length: {len(perf)}")
+        print(f"perf index: {perf.index}")
 
         initial_value = perf.portfolio_value.iloc[0]
         current_value = perf.portfolio_value.iloc[-1]
@@ -221,14 +217,18 @@ class StrategyBacktester:
         )
 
         print("\n========== Backtest Performance ==========\n")
+
         print(f"Initial Portfolio Value: {initial_value:,.2f}")
         print(f"Current Portfolio Value: {current_value:,.2f}")
         print(f"Total Return: {total_ret:.2%}")
         print(f"Annualized Return: {ann_ret:.2%}")
         print(f"Max Drawdown: {maxdd:.2%}")
 
+        print(f"\nanalyze called end: {self.context.blotter.current_dt}\n")
+
 
     def on_price_changes(self, data):
+
 
         for position in self.appcxt.sPortfolio.active_positions:
 
@@ -258,56 +258,41 @@ class StrategyBacktester:
                 }
             )
 
-    def get_transactions(self):
+    def on_transactions(self, new_transactions):
 
-        transactions = self.context.metrics_tracker._ledger.transactions()
-
-        for transaction in transactions:
-
-            transaction_id = (
-                transaction["order_id"],
-                transaction["dt"],
-                transaction["sid"],
-                transaction["amount"],
-                transaction["price"],
-                transaction["commission"]
-            )
-
-            if transaction_id in self._published_transactions:
-                continue
-
-            print("")
-            print("========== New Transaction ==========")
-            pprint(transaction, sort_dicts=False)
+        for transaction in new_transactions:
+            transaction_dict = {
+                "amount": transaction.amount,
+                "commission": None,
+                "dt": transaction.dt,
+                "order_id": transaction.order_id,
+                "price": transaction.price,
+                "sid": transaction.asset
+            }
 
             self.appcxt.observable.notify_observers(
                 event_type=self.appcxt.event_type.TRADE_EXECUTED,
-                data_dict=transaction
+                data_dict=transaction_dict
             )
 
-            self._published_transactions.add(transaction_id)
 
-        return transactions
 
 
 
     def output_progress(self):
-
-        today = zipline.api.get_datetime().date()
 
         initial_value = self.appcxt.config.initial_capital
         current_value = self.context.portfolio.portfolio_value
 
         perf_pct = current_value / initial_value - 1
 
-        print(f"\n{today} - Portfolio Performance")
-        print(f"Initial Portfolio Value: {initial_value:,.2f}")
-        print(f"Current Portfolio Value: {current_value:,.2f}")
-        print(f"Cumulative Return: {perf_pct:.2%}")
+        print(f"\n{self.context.blotter.current_dt} - Zipline Portfolio Performance")
+        print(f"Initial Zilpine Portfolio Value: {initial_value:,.2f}")
+        print(f"Current Zipline Portfolio Value: {current_value:,.2f}")
+        print(f"Zipline Cumulative Return: {perf_pct:.2%}")
 
-        self.appcxt.sPortfolio.output_positions()
-
-        self.appcxt.sPortfolio.output_compare_positions()
+        # self.appcxt.sPortfolio.output_positions()
+        # self.appcxt.sPortfolio.output_compare_positions()
 
 
 '''
@@ -329,5 +314,41 @@ class StrategyBacktester:
         print("\nAnnualized Return: {:.2%} Max Drawdown: {:.2%}".format(ann_ret, maxdd))
 
 
+
+'''
+
+'''
+
+# zipline 的日线撮合机制会在第二个交易日成交，也就是下个bar成交
+def get_transactions(self):
+
+    transactions = self.context.metrics_tracker._ledger.transactions()
+
+    for transaction in transactions:
+
+        transaction_id = (
+            transaction["order_id"],
+            transaction["dt"],
+            transaction["sid"],
+            transaction["amount"],
+            transaction["price"],
+            transaction["commission"]
+        )
+
+        if transaction_id in self._published_transactions:
+            continue
+
+        print("")
+        print("========== New Transaction ==========")
+        pprint(transaction, sort_dicts=False)
+
+        self.appcxt.observable.notify_observers(
+            event_type=self.appcxt.event_type.TRADE_EXECUTED,
+            data_dict=transaction
+        )
+
+        self._published_transactions.add(transaction_id)
+
+    return transactions
 
 '''

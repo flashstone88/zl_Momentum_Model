@@ -6,6 +6,9 @@ from pprint import pprint
 
 from zipline.api import order, order_target_percent, get_order,get_open_orders,cancel_order
 
+import excute_candi_targets
+
+
 # 实现的是一个典型的动量选股 + 反向波动率配置权重 + 定期调仓策略。
 
 class TradingEngine:
@@ -17,7 +20,7 @@ class TradingEngine:
 
         self._appcxt = appcxt
 
-        self.candi_targets = {}
+        # self.candi_targets = {}
         self.order_info = {}
         self.failed_orders = {}
         self.re_order_targets = {}
@@ -48,31 +51,23 @@ class TradingEngine:
 
     def execute_orders(self):
 
-        portfolio_positions = self.context.portfolio.positions
+        strategy_positions = self.appcxt.sPortfolio.positions
+        # strategy_positions = self.appcxt.sPortfolio.active_positions
 
-        execute_targets = {}
-
-        for sid, position in portfolio_positions.items():
-
-            if sid not in self.candi_targets:
-                execute_targets[sid] = 0
-
-        execute_targets.update(self.candi_targets)
-
-
-        print("")
-        print(f"[Trading Engine - execute orders]")
-
-        print("\nexecute_targets:")
+        execute_targets = self.appcxt.excute_candi_targets.execute_targets
+        print("\n[Trading Engine - execute orders] execute_targets:")
         pprint(execute_targets, sort_dicts=False)
+        print(f"\n")
 
 
         for sid, target_amount in execute_targets.items():
 
             current_amount = 0
 
-            if sid in portfolio_positions:
-                current_amount = portfolio_positions[sid].amount
+            if sid in strategy_positions:
+
+                position = strategy_positions.get(sid)
+                current_amount = position.amount if position else 0
 
             order_amount = target_amount - current_amount
 
@@ -87,9 +82,12 @@ class TradingEngine:
             if order_amount == 0:
                 continue
 
+            print(f"{sid}: current amount @ stragegy positon={current_amount}, target amount={target_amount}, "
+                  f"order amount={order_amount}")
+
             self._order_execute(sid, target_amount, "rebalance", order_amount)
 
-            print(f"{sid}: current={current_amount}, target={target_amount}, order amount={order_amount}")
+
 
 
     def _order_execute(self, sid, target_amount, target_type, order_amount):
@@ -155,7 +153,7 @@ class TradingEngine:
 
                 raise ValueError(f"Insufficient cash: sid={sid}, order_amount={order_amount}, "
                                  f"available_cash={available_cash:.2f}, required_cash={required_cash:.2f}")
-                return
+                # return
 
         # 5. Submit order
         order_id = order(sid, order_amount)
@@ -229,65 +227,6 @@ class TradingEngine:
         return total_open_amount, total_filled, total_order_amount
 
 
-
-
-    def generate_trading_targets(self):
-
-        candi_targets = {}
-
-        current_dt = self.context.blotter.current_dt
-
-        print(f"\n[Trading Engine - generate targets] current_dt: {current_dt}\n")
-
-        portfolio_value = self.context.portfolio.portfolio_value
-        portfolio_size = self.appcxt.config.portfolio_size
-
-        target_weight = 1 / portfolio_size
-        target_value = portfolio_value * target_weight/2  # 永远半仓，保留cash
-
-        print(f"portfolio_value: {portfolio_value:.2f}, target_weight: {target_weight:.4f}, "
-                 f"target_value: {target_value:.2f}\n")
-
-        if self.ranking_table is None or self.ranking_table.empty:
-
-            print("ranking_table is None or empty, skip trading")
-            self.candi_targets = candi_targets
-
-            return
-
-        target_series = self.ranking_table.head(portfolio_size)
-
-        for sid, rank in target_series.items():
-
-            price = self.data.current(sid, "price")
-
-            if price is None or price <= 0:
-                continue
-
-            qty = int(target_value / price)
-
-            min_lot = 200 if sid.symbol.startswith("68") else 100
-            target_amount = (qty // min_lot) * min_lot
-
-            if target_amount <= 0:
-                continue
-
-            candi_targets[sid] = target_amount
-
-            print(f"sid: {sid}, rank: {rank:.4f}, price: {price:.2f}, target_amount: {target_amount}")
-
-        self.candi_targets = candi_targets
-
-
-        print("\ncandi_targets:")
-        pprint(self.candi_targets, sort_dicts=False)
-
-
-        return candi_targets
-    
-    
-    
-    
     
 
 '''

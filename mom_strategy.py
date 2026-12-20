@@ -19,10 +19,8 @@ class MomentumStrategy:
 
         self._appcxt = appcxt
 
-        self._ranking_table = None
+        self._ranking_table = None # 何时清空？
         self._hist = None
-
-        self._candidate_list = []
 
         self._daily_stock_members = self.build_daily_stock_members()
 
@@ -57,6 +55,8 @@ class MomentumStrategy:
         trade_date = self._get_latest_trade_date()
         stock_list = self._get_stock_list(trade_date)
 
+        final_candidates = {}
+
         print(f"\nstock_list built @ {zipline.api.get_datetime()}:")
         print(f"Total stocks: {len(stock_list)} @ {trade_date}")
         print(f"Random 5: {random.sample(stock_list, 5)}")
@@ -79,19 +79,15 @@ class MomentumStrategy:
         hist = hist.tail(self.appcxt.config.momentum_window)
 
 
-        print(f"\nhist shape: {hist.shape}")
-        print(f"\nhist preview:\n{hist.iloc[:5, :10]}")
-        print(f"\nhist tail preview:\n{hist.iloc[-5:, -10:]}")
+        # print(f"\nhist shape: {hist.shape}")
+        # print(f"\nhist preview:\n{hist.iloc[:5, :10]}")
+        # print(f"\nhist tail preview:\n{hist.iloc[-5:, -10:]}")
 
         momentum_top, momentum_hist = self._get_momentum_top(hist)
 
-        print(f"\nmomentum_top total: {len(momentum_top)}")
-        print(f"\nmomentum_top:\n{momentum_top.head(6)}\n...\n{momentum_top.tail(6)}")
+        # print(f"\nmomentum_top total: {len(momentum_top)}")
+        # print(f"\nmomentum_top:\n{momentum_top.head(6)}\n...\n{momentum_top.tail(6)}")
 
-        # print("\nmomentum_top K-line data:")
-        # for sid in momentum_top.index:
-        #     print(f"\n{sid}")
-        #     print(hist[sid].to_string())
 
         final_candidates = self._filter_moving_average(momentum_top, hist)
 
@@ -227,3 +223,7 @@ class MomentumStrategy:
 
     def volatility(self, ts):
         return ts.pct_change(fill_method=None).rolling(self.appcxt.config.vola_window).std().iloc[-1]
+
+
+    def clear_rankingtable(self):
+        self._ranking_table.clear()

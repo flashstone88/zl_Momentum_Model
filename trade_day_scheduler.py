@@ -55,8 +55,11 @@ class TradeDayScheduler:
         # 根据当前的时间找到第一个交易日
         self._current_trade_date = self._get_current_trade_date()
 
-        # 按照设定的日期找第一个交易日
-        first_trade_date = pd.Timestamp(self.appcxt.config.start_date)
+
+        # start = self.appcxt.config.start_dt,
+        # end = self.appcxt.config.end_dt,
+
+        first_trade_date = pd.Timestamp(self.appcxt.config.start_dt)
         first_session = self.calendar.date_to_session(first_trade_date,direction="next")
 
         self._first_trade_date = first_session.date()
@@ -92,7 +95,7 @@ class TradeDayScheduler:
 
     def _get_current_trade_date(self):
 
-        today = pd.Timestamp(zipline.api.get_datetime())
+        today = pd.Timestamp(self.context.blotter.current_dt)
         today = today.tz_convert(self.calendar.tz)
         today = today.tz_localize(None).normalize()
 
@@ -107,7 +110,28 @@ class TradeDayScheduler:
 
     def _load_persist_state(self):
 
-        state_bundle = self.context.state_persistence.load_state_from_file()
+        state_bundle = self.appcxt.state_persistence.load_state_from_file()
+
+        trade_date_record = state_bundle.get("trade_date_record", {})
+
+        if trade_date_record:
+
+            if self._first_trade_date is None:
+                self._first_trade_date = trade_date_record.get("first_trade_date")
+
+            self._next_rebalance_date = trade_date_record.get("next_rebalance_date")
+
+            print(f"trade_date_record loaded:\n{pformat(trade_date_record, width=1)}")
+            print("")
+            print(f"self._first_trade_date: {self._first_trade_date}")
+            print(f"self._next_rebalance_date: {self._next_rebalance_date}\n")
+
+        return trade_date_record
+
+
+    def _load_persist_state(self):
+
+        state_bundle = self.appcxt.state_persistence.load_state_from_file()
 
         trade_date_record = state_bundle.get("trade_date_record", {})
 

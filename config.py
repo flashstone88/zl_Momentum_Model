@@ -25,12 +25,15 @@ class Config:
 
         self.config_path = Path(r"D:\strategygo\shared_infra\future_shared_infra\tq\config.json")
 
-        self.initial_capital = 600000
+        self.file_path_base = str(Path(__file__).resolve().parent)
+        self.filename_for_final_state = f"{self.strategy_name}.pkl"
+
+        self.initial_capital = 1000000
 
         self.momentum_window = 6
         self.minimum_momentum = 40
         self.candidate_size = 50
-        self.portfolio_size = 6
+        self.portfolio_size = 10
         self.vola_window = self.momentum_window -1
 
         self.emafast = 3
@@ -49,8 +52,8 @@ class Config:
         # self.start_dt = date(2026, 9,1)
         # self.end_dt   = date(2026, 9,14)
 
-        self.start_dt = pd.Timestamp(2025, 3, 1)
-        self.end_dt = pd.Timestamp(2025, 3, 31)
+        self.start_dt = pd.Timestamp(2026, 1, 1)
+        self.end_dt = pd.Timestamp(2026, 12, 31)
 
         self.order_timeout = 600
 

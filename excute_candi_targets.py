@@ -18,14 +18,12 @@ class ExcuteCandiTargets:
         self._appcxt = appcxt
 
         self.account_risk_tagets = {}
-
         self.sid_risk_tagets = {}
 
         self.re_order_targets = {}
 
-        self.candi_targets = {}  #盘后需要清空
-
-        self.execute_targets = {}
+        self.candi_targets = {}  # candi targets需要在rebalance当天清空，也就是收盘后清空
+        self.execute_targets = {} # execute targets 交易完成后清空，收盘后必须清空，在下个rebalance执行前必须强制清空
 
 
     @property
@@ -83,13 +81,10 @@ class ExcuteCandiTargets:
 
         self.execute_targets = execute_targets
 
-
-        print(f"\n[excute-candi-targets] excute targets:")
+        print("\nexecute_targets:")
         pprint(execute_targets, sort_dicts=False)
 
         return execute_targets
-
-
 
 
 
@@ -144,4 +139,12 @@ class ExcuteCandiTargets:
         pprint(self.candi_targets, sort_dicts=False)
 
         return candi_targets
+
+
+    def clean_canditargets(self):
+        self.candi_targets.clear()
+
+    def clean_executetargets(self):
+        self.execute_targets.clear()
+
 

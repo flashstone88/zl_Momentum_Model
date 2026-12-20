@@ -1,5 +1,5 @@
 from pprint import pprint
-
+from pathlib import Path
 from zipline.api import order, order_target_percent, get_order,get_open_orders,cancel_order
 
 class sPortfolio:
@@ -23,7 +23,7 @@ class sPortfolio:
 
         self._important_attrs =[]
 
-        print("context.pf initialized done")
+        print("sPortfolio initialized done")
         print(f"strategy_name={self.appcxt.config.strategy_name}")
         print(f"initial_capital={self.appcxt.config.initial_capital}")
         print(f"self._cash={self._cash}")
@@ -287,7 +287,7 @@ class sPortfolio:
 
         print(f"[update position] self._  cash after update: {self._cash:.2f}")
 
-        # pos.update_field("latest_price", updated_value=data_dict['price'])
+        pos.update_field("latest_price", updated_value=data_dict['price'])
         pos.update_field("avg_cost", updated_value=new_avg_cost)
         pos.update_field("commission_paid", increased_value=add_commission_paid, increment=True)
         pos.update_field("tax_paid", increased_value=add_tax_paid, increment=True)
@@ -399,7 +399,7 @@ class sPortfolio:
             assert pos.enable_amount == pos.amount, "enable_amount mismatch for {}".format(pos.sid)
             assert pos.today_amount == 0, "today_amount not reset for {}".format(pos.sid)
 
-        print(f"{self.context.blotter.current_dt}, Clean & Reset Done")
+        print(f"\n{self.context.blotter.current_dt}, Clean & Reset Done")
 
         # print('')
         # print('output positions for checking before Cleaning & Reset')
@@ -776,14 +776,14 @@ class sPortfolio:
 
     def output_positions(self):
 
-        print(f"Total positions: {len(self._positions)}")
-        print(f"Active positions: {len(self.active_positions)}")
+        print(f"Total Strategy positions: {len(self._positions)}")
+        print(f"Active Strategy positions: {len(self.active_positions)}")
 
         for sid, pos in self._positions.items():
             print(f"sid: {sid}, amount: {pos.amount}")
 
         if not self.active_positions:
-            print("No active positions available.")
+            print("No active stragety positions available.")
             return
 
         for position in self.active_positions:
@@ -791,7 +791,7 @@ class sPortfolio:
             position_dict = position.to_dict()  # 将 sPosition 转为字典
 
             print('')
-            print("Position of {}:".format(sid))
+            print("Strategy Position of {}:".format(sid))
 
             for key, value in position_dict.items():
                 print("  {}: {}".format(key, value))
@@ -830,11 +830,11 @@ class sPortfolio:
             f"{'Strategy Amount':>16}"
             f"{'Zipline Amount':>16}"
             f"{'Amount Diff':>14}"
-            f"{'Strategy Price':>16}"
-            f"{'Zipline Price':>16}"
+            f"{'S L.Price':>16}"
+            f"{'ZL LS.Price':>16}"
             f"{'Price Diff':>14}"
-            f"{'Strategy Cost':>16}"
-            f"{'Zipline Cost':>16}"
+            f"{'S avtcost':>16}"
+            f"{'ZL.costbasis Cost':>16}"
             f"{'Cost Diff':>14}"
             f"{'Status':>12}"
         )
