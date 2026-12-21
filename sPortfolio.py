@@ -19,14 +19,16 @@ class sPortfolio:
 
         self._realized_pnl = 0.0
 
-        self.init_cash(self.appcxt.config.initial_capital)
-
         self._important_attrs =[]
+
+        self.init_positions()
 
         print("sPortfolio initialized done")
         print(f"strategy_name={self.appcxt.config.strategy_name}")
         print(f"initial_capital={self.appcxt.config.initial_capital}")
         print(f"self._cash={self._cash}")
+
+
 
 
     @property
@@ -139,7 +141,52 @@ class sPortfolio:
         position.update_field("latest_price", updated_value=new_price)
 
 
-    def init_start_positions(self):
+    def init_positions(self):
+
+        restored = self.restore_from_backup(self.context)
+
+        if not restored:
+            self.init_cash(self.appcxt.config.initial_capital)
+
+        all_positions_raw = self.context.portfolio.positions
+
+        self.custom_pf_built(
+            all_positions_raw,
+            self.appcxt.config.custom_initial_built_list
+        )
+
+        self._restore_cash()
+
+        self.init_start_positions()
+        self.init_start_cash()
+
+
+
+
+    def get_cash(self):
+
+        if self._start_cash is not None:
+            return
+
+        self._start_cash = self._cash
+
+
+    def init_cash(self, value):
+        self._cash = float(value)
+
+
+    def update_cash(self, amount):
+        self._cash += float(amount)
+
+    def reset_start_cash(self):
+        self._start_cash = None
+
+
+    def reset_start_positions(self):
+        self._start_positions = None
+
+
+    def get_positions(self):
 
         if self._start_positions is not None:
             return
@@ -148,30 +195,6 @@ class sPortfolio:
             position.sid: int(position.amount)
             for position in self.active_positions
         }
-
-        print(f"start position init done !")
-
-    def init_start_cash(self):
-
-        if self._start_cash is not None:
-            return
-
-        self._start_cash = self._cash
-
-        print(f"start cash init done !")
-
-    def reset_start_positions(self):
-        self._start_positions = None
-
-    def reset_start_cash(self):
-        self._start_cash = None
-
-    def init_cash(self, value):
-        self._cash = float(value)
-
-    def update_cash(self, amount):
-        self._cash += float(amount)
-
 
     def update_positions(self, data_dict):
 
@@ -612,6 +635,8 @@ class sPortfolio:
         print(f"returns: {self.returns}")
         print(f"initial capital: {self.appcxt.config.initial_capital}")
         print(f"strategy_name: {self.appcxt.config.strategy_name}")
+
+
 
 
     def restore_from_backup(self, context):

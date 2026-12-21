@@ -1,4 +1,9 @@
 import pandas as pd
+
+import time
+from datetime import datetime, date,timedelta, time as dt_time
+
+
 from pprint import pformat
 
 import zipline
@@ -64,7 +69,7 @@ class TradeDayScheduler:
 
         self._first_trade_date = first_session.date()
 
-        print(f"\nfirst trade_date: {self._first_trade_date}, current trade_date: {self._current_trade_date}"
+        print(f"\nfirst trade_date: {self._first_trade_date}, current trade_date: {self._current_trade_date},"
               f"per config start_date:{self.appcxt.config.start_date}")
 
 
@@ -122,8 +127,7 @@ class TradeDayScheduler:
             self._next_rebalance_date = trade_date_record.get("next_rebalance_date")
 
             print(f"trade_date_record loaded:\n{pformat(trade_date_record, width=1)}")
-            print("")
-            print(f"self._first_trade_date: {self._first_trade_date}")
+            print(f"\nself._first_trade_date: {self._first_trade_date}")
             print(f"self._next_rebalance_date: {self._next_rebalance_date}\n")
 
         return trade_date_record
@@ -144,11 +148,8 @@ class TradeDayScheduler:
 
             # print(f"\ntrade_date_record loaded:\n{trade_date_record}")
             print(f"trade_date_record loaded:\n{pformat(trade_date_record, width=1)}")
-            print("")
-            print(f"self._first_trade_date: {self._first_trade_date}")
+            print(f"\nself._first_trade_date: {self._first_trade_date}")
             print(f"self._next_rebalance_date: {self._next_rebalance_date}\n")
-
-            print("")
 
         return trade_date_record
 
@@ -175,7 +176,7 @@ class TradeDayScheduler:
             self._next_rebalance_date = self.get_next_rebalance_day_after(self._next_rebalance_date)
 
 
-        print(f"\ncurrent datetime: {zipline.api.get_datetime()}")
+        print(f"\ncurrent dt: {self.context.blotter.current_dt}")
         print(f"Is a rebalance_day?: {is_rebalance_day}")
         print(f"next_rebalance_date: {self._next_rebalance_date}, "
               f"first_trade_date: {self._first_trade_date}, "
@@ -213,7 +214,7 @@ class TradeDayScheduler:
 
     def get_trade_dates(self):
 
-        today = pd.Timestamp(zipline.api.get_datetime())
+        today = pd.Timestamp(self.context.blotter.current_dt)
         today = today.tz_convert(self.calendar.tz)
         today = today.tz_localize(None).normalize()
 

@@ -65,6 +65,7 @@ class StrategyBacktester:
                 volume_limit=self.appcxt.config.slippage_volume_limit,
                 price_impact=self.appcxt.config.slippage_impact
             )
+
         else:
             slippage_model = FixedSlippage(spread=0.0)
 
@@ -294,61 +295,3 @@ class StrategyBacktester:
         # self.appcxt.sPortfolio.output_positions()
         # self.appcxt.sPortfolio.output_compare_positions()
 
-
-'''
-
-    def analyze(self, context,perf):
-
-        perf['max'] = perf.portfolio_value.cummax()
-        perf['dd'] = (perf.portfolio_value / perf['max']) - 1
-        maxdd = perf['dd'].min()
-
-        ann_ret = (
-            np.power(
-                (perf.portfolio_value.iloc[-1] / perf.portfolio_value.iloc[0]),
-                (252 / len(perf))
-            ) - 1
-        )
-
-
-        print("\nAnnualized Return: {:.2%} Max Drawdown: {:.2%}".format(ann_ret, maxdd))
-
-
-
-'''
-
-'''
-
-# zipline 的日线撮合机制会在第二个交易日成交，也就是下个bar成交
-def get_transactions(self):
-
-    transactions = self.context.metrics_tracker._ledger.transactions()
-
-    for transaction in transactions:
-
-        transaction_id = (
-            transaction["order_id"],
-            transaction["dt"],
-            transaction["sid"],
-            transaction["amount"],
-            transaction["price"],
-            transaction["commission"]
-        )
-
-        if transaction_id in self._published_transactions:
-            continue
-
-        print("")
-        print("========== New Transaction ==========")
-        pprint(transaction, sort_dicts=False)
-
-        self.appcxt.observable.notify_observers(
-            event_type=self.appcxt.event_type.TRADE_EXECUTED,
-            data_dict=transaction
-        )
-
-        self._published_transactions.add(transaction_id)
-
-    return transactions
-
-'''
