@@ -133,26 +133,6 @@ class TradeDayScheduler:
         return trade_date_record
 
 
-    def _load_persist_state(self):
-
-        state_bundle = self.appcxt.state_persistence.load_state_from_file()
-
-        trade_date_record = state_bundle.get("trade_date_record", {})
-
-        if trade_date_record:
-
-            if self._first_trade_date is None:
-                self._first_trade_date = trade_date_record.get("first_trade_date")
-
-            self._next_rebalance_date = trade_date_record.get("next_rebalance_date")
-
-            # print(f"\ntrade_date_record loaded:\n{trade_date_record}")
-            print(f"trade_date_record loaded:\n{pformat(trade_date_record, width=1)}")
-            print(f"\nself._first_trade_date: {self._first_trade_date}")
-            print(f"self._next_rebalance_date: {self._next_rebalance_date}\n")
-
-        return trade_date_record
-
 
     def check_rebalance_day(self):
 

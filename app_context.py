@@ -52,9 +52,12 @@ class AppContext:
 
     def _bootstrap(self):
 
-        self.mom_strategy = MomentumStrategy(self)
         self.strategy_backtester = StrategyBacktester(self)
+        self.mom_strategy = MomentumStrategy(self)
+        self.state_persistence = StatePersistence(self)
+
         self.trade_day_scheduler = TradeDayScheduler(self)
+
 
         self.observable = Observable(self)
         self.sPositions = sPositions(self)
@@ -64,7 +67,6 @@ class AppContext:
         self.trading_engine = TradingEngine(self)
         self.excute_candi_targets = ExcuteCandiTargets(self)
 
-        self.state_persistence = StatePersistence(self)
         self.helper = Helper(self)
 
 

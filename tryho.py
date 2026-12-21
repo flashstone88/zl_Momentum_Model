@@ -1,10 +1,69 @@
 
-
 import inspect
-from zipline.finance.slippage import VolumeShareSlippage
+import exchange_calendars
+import exchange_calendars.calendar_helpers as helpers
+import exchange_calendars.calendar_utils as utils
+from exchange_calendars import get_calendar
 
-print(inspect.getfile(VolumeShareSlippage))
+calendar = get_calendar("XSHG")
 
+print(f"\nVersion: {exchange_calendars.__version__}")
+print(f"Calendar class: {type(calendar)}")
+print(f"Calendar module: {inspect.getfile(type(calendar))}")
+
+print("\n========== get_calendar ==========")
+print(inspect.getsource(utils.get_calendar))
+
+print("\n========== parse_date ==========")
+print(inspect.getsource(helpers.parse_date))
+
+print("\n========== parse_session ==========")
+print(inspect.getsource(helpers.parse_session))
+
+print("\n========== XSHG Calendar ==========")
+print(f"tz: {calendar.tz}")
+print(f"first_session: {calendar.first_session!r}")
+print(f"last_session: {calendar.last_session!r}")
+
+print("\n========== Schedule ==========")
+print(calendar.schedule.loc["2006-12-21":"2006-12-25"])
+
+print("\n========== Session Range ==========")
+print(calendar.sessions_in_range("2006-12-21", "2006-12-25"))
+
+
+
+
+
+
+
+
+
+
+
+
+import pandas as pd
+from exchange_calendars import get_calendar
+
+calendar = get_calendar("XSHG")
+
+print(f"first_session: {calendar.first_session}")
+print(f"last_session: {calendar.last_session}")
+print(f"current_date: {pd.Timestamp.now(tz='Asia/Shanghai').normalize()}")
+
+
+
+import bcolz
+import pandas as pd
+
+path = r"C:\Users\guoji\.zipline\data\stockdl\2026-12-20T02;56;07.735806\daily_equities.bcolz"
+
+table = bcolz.open(path, mode="r")
+attrs = table.attrs
+
+print(f"\ncalendar_name: {attrs['calendar_name']}")
+print(f"start_session: {pd.Timestamp(attrs['start_session_ns'], tz='UTC')}")
+print(f"end_session: {pd.Timestamp(attrs['end_session_ns'], tz='UTC')}")
 
 # import inspect
 # from zipline.api import set_slippage

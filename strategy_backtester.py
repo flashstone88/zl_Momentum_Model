@@ -48,6 +48,8 @@ class StrategyBacktester:
 
         self.context = context
 
+        self.appcxt.sPortfolio.init_positions()
+
         self.context.transaction_callback = self.on_transactions
 
         self._schedule_initialized = False

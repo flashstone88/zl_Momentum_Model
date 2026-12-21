@@ -53,7 +53,7 @@ class Config:
         # self.end_dt   = date(2026, 9,14)
 
         self.start_dt = pd.Timestamp(2026, 1, 1)
-        self.end_dt = pd.Timestamp(2026, 1, 11)
+        self.end_dt = pd.Timestamp(2026, 1, 31)
 
         self.order_timeout = 600
 
@@ -65,6 +65,8 @@ class Config:
 
 
         self._load_runtime_config()
+
+        self.custom_initial_built_list = {}
 
 
 

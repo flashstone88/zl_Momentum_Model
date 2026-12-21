@@ -11,8 +11,7 @@ class sPortfolio:
 
         self._appcxt = appcxt
 
-        print(f"\nInitializing s Portfolio...")
-
+        self._cash= self.appcxt.config.initial_capital
         self._positions = {}
         self._start_positions = {}
         self._start_cash = None
@@ -21,23 +20,17 @@ class sPortfolio:
 
         self._important_attrs =[]
 
-        self.init_positions()
+        # self.init_positions()
 
-        print("sPortfolio initialized done")
+        print(f"\nInitializing sPortfolio beginning...")
         print(f"strategy_name={self.appcxt.config.strategy_name}")
         print(f"initial_capital={self.appcxt.config.initial_capital}")
         print(f"self._cash={self._cash}")
 
 
-
-
     @property
     def appcxt(self):
         return self._appcxt
-
-    @property
-    def observable(self):
-        return self.appcxt.observable
 
     @property
     def context(self):
@@ -46,6 +39,10 @@ class sPortfolio:
     @property
     def data(self):
         return self.appcxt.strategy_backtester.data
+
+    @property
+    def observable(self):
+        return self.appcxt.observable
 
 
     @property
@@ -64,9 +61,6 @@ class sPortfolio:
     def positions(self):
         return self._positions
 
-    @positions.setter
-    def positions(self, value):
-        self._positions = value
 
     @property
     def positions_value(self):
@@ -141,60 +135,38 @@ class sPortfolio:
         position.update_field("latest_price", updated_value=new_price)
 
 
+
     def init_positions(self):
 
-        restored = self.restore_from_backup(self.context)
+        restored = self.restore_from_backup()
 
         if not restored:
-            self.init_cash(self.appcxt.config.initial_capital)
+            self.custom_pf_built()
 
-        all_positions_raw = self.context.portfolio.positions
+        self._start_positions = self._positions
+        self._start_cash =self._cash
 
-        self.custom_pf_built(
-            all_positions_raw,
-            self.appcxt.config.custom_initial_built_list
-        )
-
-        self._restore_cash()
-
-        self.init_start_positions()
-        self.init_start_cash()
-
-
-
-
-    def get_cash(self):
-
-        if self._start_cash is not None:
-            return
-
-        self._start_cash = self._cash
-
-
-    def init_cash(self, value):
-        self._cash = float(value)
-
+        print("sPortfolio initialized done")
+        print(f"strategy_name={self.appcxt.config.strategy_name}")
+        print(f"initial_capital={self.appcxt.config.initial_capital}")
+        print(f"self._cash={self._cash}")
 
     def update_cash(self, amount):
         self._cash += float(amount)
 
     def reset_start_cash(self):
+        self._start_cash =self._cash
+
+    def clean_start_cash(self):
         self._start_cash = None
 
-
     def reset_start_positions(self):
-        self._start_positions = None
+        self._start_positions = self._positions
+
+    def clean_start_positions(self):
+        self._start_positions = {}
 
 
-    def get_positions(self):
-
-        if self._start_positions is not None:
-            return
-
-        self._start_positions = {
-            position.sid: int(position.amount)
-            for position in self.active_positions
-        }
 
     def update_positions(self, data_dict):
 
@@ -564,6 +536,7 @@ class sPortfolio:
     def get_sportfolio(self):
         return self.to_dict()
 
+
     def to_dict(self):
 
         return {
@@ -624,7 +597,9 @@ class sPortfolio:
 
 
         cash = self.appcxt.config.initial_capital + self._realized_pnl - total_capital_used
-        self.init_cash(cash)
+
+        self._cash = cash
+
 
         print("\n")
         print("updated portfolio data:")
@@ -639,9 +614,9 @@ class sPortfolio:
 
 
 
-    def restore_from_backup(self, context):
+    def restore_from_backup(self):
 
-        portfolio_dict = context.pf.state_persistence.sportfolio
+        portfolio_dict = self.appcxt.state_persistence.sportfolio
 
         if portfolio_dict is None:
             print("No portfolio data found.")
@@ -657,10 +632,16 @@ class sPortfolio:
 
         return True
 
-    def custom_pf_built(self, all_positions_raw, custom_initial_built_list):
+
+    def custom_pf_built(self):
+
+        # self._cash = self.appcxt.config.initial_capital
+        # all_positions_raw = self.context.portfolio.positions
+
+        all_positions_raw = self.context.portfolio.positions
+        custom_initial_built_list = self.appcxt.config.custom_initial_built_list
 
         current_dt = self.context.blotter.current_dt
-        # mPortfolio=context.pf
 
         if not all_positions_raw:
             print("context.portfolio.positions is a empty, can NOT custom context.pf list built.")
@@ -673,11 +654,6 @@ class sPortfolio:
             for sid, pos in all_positions_raw.items()
         }
 
-        # print('output portfolios details of all strategies:')
-        # output_positions_of_all_strategies(all_positions)
-
-        # print('\n')
-        # print("custom_initial_built_list: {}".format(custom_initial_built_list))
 
         # 标准化 custom_initial_built_list
         normalized_built_list = {
@@ -687,7 +663,7 @@ class sPortfolio:
 
         print("normalized_built_list: \n{}".format(normalized_built_list))
 
-        # 删除不在 all_positions 的 context.pf 股票
+        # 删除不在 all_positions 的 sPortfolio 的股票
         sids_to_remove = [
             sid
             for sid in self._positions
@@ -697,18 +673,11 @@ class sPortfolio:
         for sid in sids_to_remove:
             self._positions.pop(sid, None)  # safer deletion
 
-        print('\n')
-        print("sids_to_remove: {}".format(sids_to_remove))
-        # print('\n')
-        # print('output sPortfolio after stock_to_remove:')
-        # output_Portfolio(self)
+        print(f"\nsids_to_remove: {sids_to_remove}")
 
-        print('self._positions:')
-        print(self._positions)
-        print('\n')
+        print(f"self._positions:\n{self._positions}\n")
 
         for sid, pos in all_positions.items():
-            # print("sid: {}, pos: {}".format(sid, pos))
 
             if sid not in normalized_built_list:
                 continue  # 只处理 custom_initial_built_list 内的股票
@@ -724,7 +693,6 @@ class sPortfolio:
                     ratio = 1.0
 
             # 创建或获取 position 对象
-
             mpos = self._positions.get(sid)
 
             if mpos is None:
@@ -768,36 +736,37 @@ class sPortfolio:
             if not mpos.created_at:
                 mpos.update_field("created_at", updated_value=current_dt)
 
+
             print("-" * 50)
 
-            print("original position for {}:".format(sid))
-            print("name: {}".format(built_info.get('name')))
-            print("amount: {}".format(pos.amount))
-            print("enable_amount: {}".format(pos.enable_amount))
-            print("cost_basis: {}".format(pos.cost_basis))
-            print("last_sale_price: {}".format(pos.last_sale_price))
-            print("market_value: {}".format(pos.last_sale_price * pos.amount))
-            print("pnl: {}".format(pos.pnl))
-            print("business_type: {}".format(pos.business_type))
+            print(f"original position for {sid}:")
+            print(f"name: {built_info.get('name')}")
+            print(f"amount: {pos.amount}")
+            print(f"enable_amount: {pos.enable_amount}")
+            print(f"cost_basis: {pos.cost_basis}")
+            print(f"last_sale_price: {pos.last_sale_price}")
+            print(f"market_value: {pos.last_sale_price * pos.amount}")
+            print(f"pnl: {pos.pnl}")
+            print(f"business_type: {pos.business_type}")
 
-            print('')
+            print("")
 
-            print("rebuilt position for {}:".format(sid))
-
-            print("strategy_name: {}".format(mpos.strategy_name))
-            print("amount_ratio: {}".format(mpos.amount_ratio))
-            print("amount: {}".format(mpos.amount))
-            print("enable_amount: {}".format(mpos.enable_amount))
-            print("latest_price: {}".format(mpos.latest_price))
-            print("avg_cost: {}".format(mpos.avg_cost))
-            print("capital_used: {}".format(mpos.capital_used))
-            print("position_value: {}".format(mpos.position_value))
-            print("pnl: {}".format(mpos.pnl))
-            print("created_at: {}".format(mpos.created_at))
+            print(f"rebuilt position for {sid}:")
+            print(f"strategy_name: {mpos.strategy_name}")
+            print(f"amount_ratio: {mpos.amount_ratio}")
+            print(f"amount: {mpos.amount}")
+            print(f"enable_amount: {mpos.enable_amount}")
+            print(f"latest_price: {mpos.latest_price}")
+            print(f"avg_cost: {mpos.avg_cost}")
+            print(f"capital_used: {mpos.capital_used}")
+            print(f"position_value: {mpos.position_value}")
+            print(f"pnl: {mpos.pnl}")
+            print(f"created_at: {mpos.created_at}")
 
             print("-" * 50)
 
         self._restore_cash()
+
 
     def output_positions(self):
 

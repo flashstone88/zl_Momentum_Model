@@ -207,11 +207,11 @@ class StatePersistence:
         file_path = base_path / self.appcxt.config.filename_for_final_state
 
         if not file_path.exists():
-            print(f"[load_state_from_file] state file not found: {file_path}")
+            print(f"[load state_from_file] state file not found: {file_path}")
             return {}
 
         if file_path.stat().st_size == 0:
-            print(f"[load_state_from_file] state file is empty: {file_path}")
+            print(f"[load state_from_file] state file is empty: {file_path}")
             return {}
 
         try:
@@ -236,7 +236,7 @@ class StatePersistence:
             self._last_hashes["sportfolio"] = self._safe_hash(self._sportfolio)
             self._last_hashes["all_trades"] = self._safe_hash(self._all_trades)
 
-            print(f"[load_state_from_file] state loaded: {file_path}")
+            print(f"[load state_from_file] state loaded: {file_path}")
 
             return state
 
