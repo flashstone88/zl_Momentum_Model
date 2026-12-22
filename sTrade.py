@@ -98,3 +98,8 @@ class sTrade:
 
         print("Trade recorded:")
         pprint(trade_info, sort_dicts=False)
+
+
+    def clear_trade_records(self):
+        self._today_trades.clear()
+        self._synced_trades.clear()
