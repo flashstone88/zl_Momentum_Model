@@ -1,10 +1,5 @@
-import json
-import os
-from pathlib import Path
 
-from config import Config
 from mom_strategy import MomentumStrategy
-from strategy_backtester import StrategyBacktester
 from trade_day_scheduler import TradeDayScheduler
 
 from sTrade import sTrade
@@ -22,9 +17,11 @@ from helper import Helper
 
 class AppContext:
 
-    def __init__(self):
 
-        self.config = Config()
+    def __init__(self, config, context):
+
+        self.config = config
+        self.context = context
 
         self.observable = None
         self.event_type = EventType
@@ -45,14 +42,10 @@ class AppContext:
 
         self._bootstrap()
 
-        self.observable.add_observer(self.sPortfolio.on_price_updated)
-        self.observable.add_observer(self.sTrade.on_trade_executed)
-        self.observable.add_observer(self.sPortfolio.on_trade_executed)
-
 
     def _bootstrap(self):
 
-        self.strategy_backtester = StrategyBacktester(self)
+
         self.mom_strategy = MomentumStrategy(self)
         self.state_persistence = StatePersistence(self)
 
@@ -70,9 +63,12 @@ class AppContext:
         self.helper = Helper(self)
 
 
-    def run_backtest(self):
+        self.observable.add_observer(self.sPortfolio.on_price_updated)
+        self.observable.add_observer(self.sTrade.on_trade_executed)
+        self.observable.add_observer(self.sPortfolio.on_trade_executed)
 
-        self.strategy_backtester.backtest_run()
+        self.sPortfolio.init_positions()
+
 
 
 

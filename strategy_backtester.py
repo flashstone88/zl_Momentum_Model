@@ -13,19 +13,18 @@ from zipline.finance.slippage import VolumeShareSlippage, FixedSlippage
 
 from zipline.api import set_commission,set_slippage,schedule_function, date_rules,time_rules
 
+from app_context import AppContext
+
 
 class StrategyBacktester:
 
-    def __init__(self, appcxt):
+    def __init__(self, config):
 
-        if appcxt is None:
-            raise RuntimeError("appcxt missing")
-
-        self._appcxt = appcxt
+        self.config = config
+        self._appcxt = None
 
         self._calendar = get_calendar("XSHG")
 
-        self.context = None
         self.data = None
         self.perf = None
 
@@ -43,14 +42,15 @@ class StrategyBacktester:
         return self._calendar
 
 
-
     def initialize(self, context):
 
-        self.context = context
+        self._appcxt = AppContext(
+            config=self.config,
+            context=context
+        )
 
-        self.appcxt.sPortfolio.init_positions()
 
-        self.context.transaction_callback = self.on_transactions
+        self.appcxt.context.transaction_callback = self.on_transactions
 
         self._schedule_initialized = False
 
@@ -76,7 +76,7 @@ class StrategyBacktester:
 
         set_slippage(slippage_model)
 
-        # Used only for progress output.
+
 
         # Schedule rebalance monthly.
         '''
@@ -128,8 +128,8 @@ class StrategyBacktester:
     def backtest_run(self):
 
         self.perf = zipline.run_algorithm(
-            start=self.appcxt.config.start_dt,
-            end=self.appcxt.config.end_dt,
+            start=self.config.start_dt,
+            end=self.config.end_dt,
 
             initialize=self.initialize,
             before_trading_start=self.before_trading_start,
@@ -137,12 +137,12 @@ class StrategyBacktester:
             handle_data=self.handle_data,
             analyze=self.analyze,
 
-            capital_base=self.appcxt.config.initial_capital,
+            capital_base=self.config.initial_capital,
             data_frequency="daily",
 
-            bundle=self.appcxt.config.bundle,
+            bundle=self.config.bundle,
             # bundle_timestamp=None,
-            trading_calendar=get_calendar("XSHG"),
+            trading_calendar= self.calendar,
 
             # metrics_set="default",
             # benchmark_returns=None,
@@ -183,7 +183,7 @@ class StrategyBacktester:
 
     def rebalance(self,context, data):
 
-        self.context = context
+
         self.data = data
 
         self.output_progress()
@@ -203,12 +203,12 @@ class StrategyBacktester:
         print(f"perf length: {len(perf)}")
         print(f"perf index: {perf.index}")
 
-        initial_value = perf.portfolio_value.iloc[0]
+        initial_value = self.config.initial_capital
         current_value = perf.portfolio_value.iloc[-1]
 
         total_ret = current_value / initial_value - 1
 
-        perf['max'] = perf.portfolio_value.cummax()
+        perf['max'] = perf.portfolio_value.cummax().clip(lower=initial_value)
         perf['dd'] = (perf.portfolio_value / perf['max']) - 1
         maxdd = perf['dd'].min()
 
@@ -227,7 +227,7 @@ class StrategyBacktester:
         print(f"Annualized Return: {ann_ret:.2%}")
         print(f"Max Drawdown: {maxdd:.2%}")
 
-        print(f"\nanalyze called end: {self.context.blotter.current_dt}\n")
+        print(f"\nanalyze called end: {context.blotter.current_dt}\n")
 
 
     def on_price_changes(self, data):
@@ -285,11 +285,11 @@ class StrategyBacktester:
     def output_progress(self):
 
         initial_value = self.appcxt.config.initial_capital
-        current_value = self.context.portfolio.portfolio_value
+        current_value = self.appcxt.context.portfolio.portfolio_value
 
         perf_pct = current_value / initial_value - 1
 
-        print(f"\n{self.context.blotter.current_dt} - Zipline Portfolio Performance")
+        print(f"\n{self.appcxt.context.blotter.current_dt} - Zipline Portfolio Performance")
         print(f"Initial Zilpine Portfolio Value: {initial_value:,.2f}")
         print(f"Current Zipline Portfolio Value: {current_value:,.2f}")
         print(f"Zipline Cumulative Return: {perf_pct:.2%}")

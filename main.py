@@ -1,7 +1,9 @@
 import sys
 import pandas as pd
 
-from app_context import AppContext
+from config import Config
+from strategy_backtester import StrategyBacktester
+
 
 pd.set_option('display.max_columns', None)  # 显示所有列
 # pd.set_option('display.max_columns', 16)  # 显示16列其他折叠
@@ -9,10 +11,17 @@ pd.set_option('display.expand_frame_repr', False)  # 禁止自动换行
 pd.set_option('display.width', None)  # 自动根据终端宽度调整
 
 
+
+
+
 def main():
 
-    app = AppContext()
-    app.run_backtest()
+    config = Config()
+
+    strategy_backtester = StrategyBacktester(config)
+
+    strategy_backtester.backtest_run()
+
 
     '''
     try:
