@@ -13,23 +13,23 @@ from zipline.finance.slippage import VolumeShareSlippage, FixedSlippage
 
 from zipline.api import set_commission,set_slippage,schedule_function, date_rules,time_rules
 
+from config import Config
 from app_context import AppContext
 
 
 class StrategyBacktester:
 
-    def __init__(self, config):
+    def __init__(self):
 
-        self.config = config
-        self._appcxt = None
+        self.config = Config()
+
+        self._appcxt = None   # Appcontext,
 
         self._calendar = get_calendar("XSHG")
 
         self.data = None
         self.perf = None
 
-        self._last_market_prices = {}
-        self._published_transactions = set()
 
 
     @property
@@ -44,15 +44,16 @@ class StrategyBacktester:
 
     def initialize(self, context):
 
+        # 初始化self._appcxt,传入config ,context,data,calendar
+
         self._appcxt = AppContext(
             config=self.config,
-            context=context
+            context=context,
+            calendar = self._calendar,
+            data = None
         )
 
-
-        self.appcxt.context.transaction_callback = self.on_transactions
-
-        self._schedule_initialized = False
+        # self._schedule_initialized = False
 
         # Set commission and slippage.
         if self.appcxt.config.enable_commission:
@@ -90,11 +91,11 @@ class StrategyBacktester:
     def before_trading_start(self,context, data):
 
         self.data = data
+        self.appcxt.data = data
 
-        if not self._schedule_initialized:
-
-            self.appcxt.trade_day_scheduler.init_schedule()
-            self._schedule_initialized = True
+        # if not self._schedule_initialized:
+        #     self.appcxt.trade_day_scheduler.init_schedule()
+        #     self._schedule_initialized = True
 
         '''
         is_balance_day = self.appcxt.trade_day_scheduler.check_rebalance_day()
@@ -111,7 +112,10 @@ class StrategyBacktester:
 
     def handle_data(self,context, data):
 
-        self.on_price_changes(data)
+        if self.appcxt.data is None:
+            self.appcxt.data = data
+
+        self.appcxt.on_price_response(data)  # 这个回调函数似乎可以也放入self.appcxt
 
         self.appcxt.trading_engine.execute_orders()
 
@@ -120,7 +124,7 @@ class StrategyBacktester:
     def after_trading_end(self, context, data):
 
         self.appcxt.sPortfolio.clean_reset_position()
-        self.output_progress()
+        self.output_performance()
 
 
 
@@ -183,18 +187,19 @@ class StrategyBacktester:
 
     def rebalance(self,context, data):
 
+        if self.appcxt.data is None:
+            self.appcxt.data = data
 
-        self.data = data
 
-        self.output_progress()
-
-        self.appcxt.mom_strategy.build_candidate()
-
-        self.appcxt.excute_candi_targets.generate_trading_targets()
-
-        # 这 2个函数需要循环执行
-        self.appcxt.excute_candi_targets.generate_excute_targets()
-        self.appcxt.trading_engine.execute_orders()
+        # self.output_performance()
+        #
+        # self.appcxt.mom_strategy.build_candidate()
+        #
+        # self.appcxt.excute_candi_targets.generate_trading_targets()
+        #
+        # # 这 2个函数需要循环执行
+        # self.appcxt.excute_candi_targets.generate_excute_targets()
+        # self.appcxt.trading_engine.execute_orders()
 
 
     def analyze(self, context, perf):
@@ -230,62 +235,11 @@ class StrategyBacktester:
         print(f"\nanalyze called end: {context.blotter.current_dt}\n")
 
 
-    def on_price_changes(self, data):
 
-
-        for position in self.appcxt.sPortfolio.active_positions:
-
-            sid = position.sid
-
-            new_price = data.current(sid, "price")
-
-            if pd.isna(new_price) or new_price <= 0:
-                continue
-
-            old_price = self._last_market_prices.get(sid)
-
-            if old_price is None:
-                old_price = position.latest_price
-
-            if old_price == new_price:
-                continue
-
-            self._last_market_prices[sid] = new_price
-
-            self.appcxt.observable.notify_observers(
-                event_type=self.appcxt.event_type.PRICE_UPDATED,
-                data_dict={
-                    "sid": sid,
-                    "new_price": new_price,
-                    "old_price": old_price,
-                }
-            )
-
-    def on_transactions(self, new_transactions):
-
-        for transaction in new_transactions:
-            transaction_dict = {
-                "amount": transaction.amount,
-                "commission": None,
-                "dt": transaction.dt,
-                "order_id": transaction.order_id,
-                "price": transaction.price,
-                "sid": transaction.asset
-            }
-
-            self.appcxt.observable.notify_observers(
-                event_type=self.appcxt.event_type.TRADE_EXECUTED,
-                data_dict=transaction_dict
-            )
-
-
-
-
-
-    def output_progress(self):
+    def output_performance(self):
 
         initial_value = self.appcxt.config.initial_capital
-        current_value = self.appcxt.context.portfolio.portfolio_value
+        current_value = self.appcxt.sPortfolio.portfolio_value
 
         perf_pct = current_value / initial_value - 1
 

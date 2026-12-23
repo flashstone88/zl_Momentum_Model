@@ -34,14 +34,6 @@ class sTrade:
         return self.appcxt.observable
 
     @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data
-
-    @property
     def all_trades(self):
         return self._all_trades
 

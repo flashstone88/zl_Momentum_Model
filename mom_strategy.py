@@ -30,14 +30,6 @@ class MomentumStrategy:
         return self._appcxt
 
     @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data
-
-    @property
     def daily_stock_members(self):
         return self._daily_stock_members
 
@@ -68,7 +60,7 @@ class MomentumStrategy:
         print(f"\nprevious_trade_date: {previous_trade_date}, current_trade_date: {current_trade_date},"
               f"next trade_date: {next_trade_date}")
 
-        hist = self.data.history(
+        hist = self.appcxt.data.history(
             stock_list,
             "close",
             self.appcxt.config.momentum_window *2,

@@ -10,7 +10,7 @@ class Config:
 
     def __init__(self):
 
-        self.strategy_name = "zlstockdatamanager"
+        self.strategy_name = "zl_Momentum_Model"
 
         self.stock_data_path = Path(r"D:\strategygo\marketdata\stocksdata")
         self.etf_data_path = Path(r"D:\strategygo\marketdata\etfdata")

@@ -23,10 +23,3 @@ class SidRiskCheck(object):
     def appcxt(self):
         return self._appcxt
 
-    @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data

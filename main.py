@@ -1,7 +1,6 @@
 import sys
 import pandas as pd
 
-from config import Config
 from strategy_backtester import StrategyBacktester
 
 
@@ -16,9 +15,8 @@ pd.set_option('display.width', None)  # 自动根据终端宽度调整
 
 def main():
 
-    config = Config()
 
-    strategy_backtester = StrategyBacktester(config)
+    strategy_backtester = StrategyBacktester()
 
     strategy_backtester.backtest_run()
 

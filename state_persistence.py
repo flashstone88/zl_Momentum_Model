@@ -54,15 +54,6 @@ class StatePersistence:
         return self._appcxt
 
     @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data
-    
-
-    @property
     def trade_date_record(self):
         return self._trade_date_record
 
@@ -183,7 +174,7 @@ class StatePersistence:
         # output once per 10 minutes
         # ==================================================
 
-        current_dt = self.context.blotter.current_dt
+        current_dt = self.appcxt.context.blotter.current_dt
 
         if self._last_save_output_time is None or (
                 current_dt - self._last_save_output_time >= timedelta(minutes=15)):

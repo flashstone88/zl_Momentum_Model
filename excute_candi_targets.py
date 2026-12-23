@@ -30,13 +30,6 @@ class ExcuteCandiTargets:
     def appcxt(self):
         return self._appcxt
 
-    @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data
 
     @property
     def ranking_table(self):
@@ -93,11 +86,11 @@ class ExcuteCandiTargets:
 
         candi_targets = {}
 
-        current_dt = self.context.blotter.current_dt
+        current_dt = self.appcxt.context.blotter.current_dt
 
         print(f"\n[Trading Engine - generate targets] current_dt: {current_dt}\n")
 
-        portfolio_value = self.context.portfolio.portfolio_value
+        portfolio_value = self.appcxt.context.portfolio.portfolio_value
         portfolio_size = self.appcxt.config.portfolio_size
 
         target_weight = 1 / portfolio_size
@@ -116,7 +109,7 @@ class ExcuteCandiTargets:
 
         for sid, rank in target_series.items():
 
-            price = self.data.current(sid, "price")
+            price = self.appcxt.data.current(sid, "price")
 
             if pd.isna(price) or price <= 0:
                 continue

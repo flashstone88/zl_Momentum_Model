@@ -33,14 +33,6 @@ class sPortfolio:
         return self._appcxt
 
     @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data
-
-    @property
     def observable(self):
         return self.appcxt.observable
 
@@ -394,7 +386,7 @@ class sPortfolio:
             assert pos.enable_amount == pos.amount, "enable_amount mismatch for {}".format(pos.sid)
             assert pos.today_amount == 0, "today_amount not reset for {}".format(pos.sid)
 
-        print(f"\n{self.context.blotter.current_dt}, Clean & Reset Done")
+        print(f"\n{self.appcxt.context.blotter.current_dt}, Clean & Reset Done")
 
         # print('')
         # print('output positions for checking before Cleaning & Reset')
@@ -638,10 +630,10 @@ class sPortfolio:
         # self._cash = self.appcxt.config.initial_capital
         # all_positions_raw = self.context.portfolio.positions
 
-        all_positions_raw = self.context.portfolio.positions
+        all_positions_raw = self.appcxt.context.portfolio.positions
         custom_initial_built_list = self.appcxt.config.custom_initial_built_list
 
-        current_dt = self.context.blotter.current_dt
+        current_dt = self.appcxt.context.blotter.current_dt
 
         if not all_positions_raw:
             print("context.portfolio.positions is a empty, can NOT custom context.pf list built.")
@@ -795,7 +787,7 @@ class sPortfolio:
 
     def output_compare_positions(self):
 
-        zipline_positions = self.context.portfolio.positions
+        zipline_positions = self.appcxt.context.portfolio.positions
 
         strategy_positions = {
             pos.sid.symbol if not isinstance(pos.sid, str) else pos.sid: pos

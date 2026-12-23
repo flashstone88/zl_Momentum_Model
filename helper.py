@@ -32,24 +32,15 @@ class Helper:
         return self._appcxt
 
 
-    @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data
-
-
     def get_current_price(self, sid):
 
-        if self.data is None or sid is None:
+        if self.appcxt.data is None or sid is None:
             return None, None
 
         try:
-            price = self.data.current(sid, "price")
-            close = self.data.current(sid, "close")
+            price = self.appcxt.data.current(sid, "price")
+            close = self.appcxt.data.current(sid, "close")
+
         except (KeyError, ValueError, LookupError) as e:
             print(f"Cannot get current price: sid={sid}, error={e}")
             return None, None
@@ -63,49 +54,6 @@ class Helper:
         print(f"Invalid current price: sid={sid}, price={price}, close={close}")
 
         return None, None
-
-    '''
-
-    def get_current_price(self,sid):
-
-        if self.data is None or sid is None:
-            return None, None
-
-        try:
-            bar = self.data[sid]
-        except:
-            print(f"{sid} NOT in current BarDict")
-            return None, None
-
-        if bar is None:
-            return None, None
-
-        price = None
-        close = None
-
-        try:
-            price = bar.price
-        except:
-            pass
-
-        try:
-            close = bar.close
-        except:
-            pass
-
-        print(f"sid: {sid}, price: {price}, close: {close}")
-
-        # ===== 返回两个值 =====
-        # price 做优先值（你后面可以自己决定用哪个）
-        if price is not None and price > 0:
-            return bar, price
-
-        if close is not None and close > 0:
-            return bar, close
-
-        return bar, None
-        
-    '''
 
 
 

@@ -22,25 +22,10 @@ class TradeDayScheduler:
         self._current_trade_date = None
         self._next_rebalance_date = None
 
-        # self._init_schedule()
-
-
 
     @property
     def appcxt(self):
         return self._appcxt
-
-    @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data
-
-    @property
-    def calendar(self):
-        return self.appcxt.strategy_backtester.calendar
 
     @property
     def first_trade_date(self):
@@ -65,7 +50,7 @@ class TradeDayScheduler:
         # end = self.appcxt.config.end_dt,
 
         first_trade_date = pd.Timestamp(self.appcxt.config.start_dt)
-        first_session = self.calendar.date_to_session(first_trade_date,direction="next")
+        first_session = self.appcxt.calendar.date_to_session(first_trade_date,direction="next")
 
         self._first_trade_date = first_session.date()
 
@@ -100,11 +85,8 @@ class TradeDayScheduler:
 
     def _get_current_trade_date(self):
 
-        today = pd.Timestamp(self.context.blotter.current_dt)
-        today = today.tz_convert(self.calendar.tz)
-        today = today.tz_localize(None).normalize()
-
-        current_session = self.calendar.date_to_session(today, direction="next")
+        today = pd.Timestamp(self.appcxt.context.blotter.current_dt)
+        current_session = self.appcxt.calendar.date_to_session(today, direction="next")
         current_trade_date = current_session.date()
 
         return current_trade_date
@@ -156,7 +138,7 @@ class TradeDayScheduler:
             self._next_rebalance_date = self.get_next_rebalance_day_after(self._next_rebalance_date)
 
 
-        print(f"\ncurrent dt: {self.context.blotter.current_dt}")
+        print(f"\ncurrent dt: {self.appcxt.context.blotter.current_dt}")
         print(f"Is a rebalance_day?: {is_rebalance_day}")
         print(f"next_rebalance_date: {self._next_rebalance_date}, "
               f"first_trade_date: {self._first_trade_date}, "
@@ -177,12 +159,12 @@ class TradeDayScheduler:
         if rebalance_interval_days <= 0:
             raise ValueError("rebalance_interval_days must be positive")
 
-        trade_session = self.calendar.date_to_session(
+        trade_session = self.appcxt.calendar.date_to_session(
             pd.Timestamp(trade_date),
             direction="none"
         )
 
-        next_session = self.calendar.session_offset(
+        next_session = self.appcxt.calendar.session_offset(
             trade_session,
             rebalance_interval_days
         )
@@ -194,17 +176,17 @@ class TradeDayScheduler:
 
     def get_trade_dates(self):
 
-        today = pd.Timestamp(self.context.blotter.current_dt)
-        today = today.tz_convert(self.calendar.tz)
+        today = pd.Timestamp(self.appcxt.context.blotter.current_dt)
+        today = today.tz_convert(self.appcxt.calendar.tz)
         today = today.tz_localize(None).normalize()
 
-        current_session = self.calendar.date_to_session(
+        current_session = self.appcxt.calendar.date_to_session(
             today,
             direction="next"
         )
 
-        previous_session = self.calendar.session_offset(current_session, -1)
-        next_session = self.calendar.session_offset(current_session, 1)
+        previous_session = self.appcxt.calendar.session_offset(current_session, -1)
+        next_session = self.appcxt.calendar.session_offset(current_session, 1)
 
         previous_trade_date = previous_session.date()
         current_trade_date = current_session.date()

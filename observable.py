@@ -21,19 +21,6 @@ class Observable:
     def appcxt(self):
         return self._appcxt
 
-    @property
-    def context(self):
-        return self.appcxt.strategy_backtester.context
-
-    @property
-    def data(self):
-        return self.appcxt.strategy_backtester.data
-
-    @property
-    def calendar(self):
-        return self.appcxt.strategy_backtester.calendar
-
-
     def add_observer(self, observer: Callable[..., None]):
         """添加观察者"""
 
