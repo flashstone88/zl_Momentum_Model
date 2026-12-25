@@ -93,10 +93,6 @@ class StrategyBacktester:
         self.data = data
         self.appcxt.data = data
 
-        # if not self._schedule_initialized:
-        #     self.appcxt.trade_day_scheduler.init_schedule()
-        #     self._schedule_initialized = True
-
         '''
         is_balance_day = self.appcxt.trade_day_scheduler.check_rebalance_day()
         print(f"is_balance_day: {is_balance_day}")

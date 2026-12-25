@@ -11,22 +11,14 @@ pd.set_option('display.width', None)  # 自动根据终端宽度调整
 
 
 
-
-
 def main():
 
 
-    strategy_backtester = StrategyBacktester()
-
-    strategy_backtester.backtest_run()
-
-
-    '''
     try:
 
-        app = AppContext()
+        strategy_backtester = StrategyBacktester()
 
-        app.mom_run()
+        strategy_backtester.backtest_run()
 
     except Exception as e:
 
@@ -36,7 +28,6 @@ def main():
     finally:
         print(f"Momentum Process Stopped")
         
-    '''
 
 
 

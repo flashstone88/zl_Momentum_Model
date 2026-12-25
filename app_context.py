@@ -73,10 +73,9 @@ class AppContext:
 
         self.helper = Helper(self)
 
-
-        self.observable.add_observer(self.sPortfolio.on_price_updated)
-        self.observable.add_observer(self.sTrade.on_trade_executed)
-        self.observable.add_observer(self.sPortfolio.on_trade_executed)
+        self.observable.add_observer(self.event_type.PRICE_UPDATED,self.sPortfolio.on_price_updated)
+        self.observable.add_observer(self.event_type.TRADE_EXECUTED,self.sTrade.on_trade_executed)
+        self.observable.add_observer(self.event_type.TRADE_EXECUTED,self.sPortfolio.on_trade_executed)
 
         self.trade_day_scheduler.init_schedule()
         self.sPortfolio.init_positions()
@@ -111,9 +110,7 @@ class AppContext:
             
 
 
-
-
-    def oon_price_response(self, data):
+    def on_price_response(self, data):
 
 
         for position in self.sPortfolio.active_positions:
